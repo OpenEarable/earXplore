@@ -229,6 +229,9 @@ def load_data(config_path):
         csv_path = os.path.join(os.path.dirname(__file__), database_path)
         df = pd.read_csv(csv_path)
         df = apply_bibtex_metadata(df)  # Keywords/Authors/Study Link/Title/Abstract/Pages/Venue
+        # Studies in chronological order; IDs are permanent, so later additions get
+        # higher IDs regardless of their year
+        df = df.sort_values(['Year', 'ID'], kind='stable')
         df = df.fillna('N/A')  # Replace actual NaN values
         df = df.replace('nan', 'N/A')  # Replace string 'nan' values
         data = df.to_dict(orient="records")
@@ -296,7 +299,7 @@ def load_data(config_path):
     return data, explanations
 
 def load_abstracts_and_titles():
-    """Load abstracts and titles from the dataset CSV in a single read.
+    """Load abstracts and titles (from the BibTeX) for the study IDs in data.csv.
 
     Returns:
         (abstracts, titles, None) on success, where abstracts and titles are
@@ -306,7 +309,7 @@ def load_abstracts_and_titles():
     """
     try:
         csv_path = DATABASE_PATH
-        df = pd.read_csv(csv_path, usecols=["ID", "Abstract", "Title"])
+        df = pd.read_csv(csv_path, usecols=["ID"])
         df = apply_bibtex_metadata(df)
         df = df.fillna('N/A').replace('nan', 'N/A')
         abstracts = df[["ID", "Abstract"]].to_dict(orient="records")

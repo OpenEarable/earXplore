@@ -14,7 +14,7 @@ $(document).ready(function () {
   
   // The column the table is sorted by. categoryOrder below holds the direction
   // per column, but without remembering which column is active, every re-render
-  // that is not a header click would fall back to the data's own ID order.
+  // that is not a header click would fall back to the data's own order (Year, then ID).
   let activeSortCategory = window.sessionStorage.getItem("sortCategory") || null;
 
   let categoryOrder =

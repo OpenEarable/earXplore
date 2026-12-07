@@ -128,13 +128,13 @@ Both metrics are converted to z-scores relative to all pairwise similarities in 
 ```text
 earXplore/
 ├── app.py                          # Flask app: routes, data loading, sidebar generation, forms, chatbot proxy
-├── bibtex_metadata.py              # BibTeX parsing, venue tagging, and `data.csv` sync (run as a script)
+├── bibtex_metadata.py              # BibTeX parsing and venue tagging; run as a script to check the entries
 ├── configs/
 │   ├── earXplore_interaction.yaml  # Main runtime configuration (paths, filter behaviour)
 │   └── venues.yaml                 # Patterns that map BibTeX venues to Venue tags
 ├── datasets/
-│   ├── data.csv                    # One row per study: the 33 criteria plus metadata
-│   ├── bibtexs.bib                 # One BibTeX entry per study (source of truth for metadata)
+│   ├── data.csv                    # One row per study: the hand-annotated criteria
+│   ├── bibtexs.bib                 # One BibTeX entry per study (the only source of the metadata)
 │   ├── explanations.csv            # Column definitions shown as tooltips
 │   ├── abstract_similarity/        # Abstract embeddings and Abstract Similarity matrices
 │   ├── database_similarity/        # Database Similarity matrix
@@ -276,25 +276,27 @@ Notes:
 
 ### `datasets/data.csv`
 
-- One row per study. `ID` is a unique integer that also keys the BibTeX entries, the similarity and connection matrices and the extracted references.
+- One row per study, in order of Year and then ID. `ID` is a unique integer that also keys the BibTeX entries, the similarity and connection matrices and the extracted references. IDs never change; a new study gets the next free ID, whatever its year.
+- The bibliographic columns are not stored here: they come from the BibTeX file (see below).
 - Columns named `<Panel>_PANEL_<Criterion>` are grouped into that sidebar panel (e.g., `Interaction_PANEL_Resolution` goes to *Interaction*). Columns without the prefix belong to *General Information*, unless they are listed under `metadata-sidebar-categories`.
 - Cells holding several values separate them with commas. Empty cells are shown as `N/A` (not applicable / not reported).
 - Some cells add details in parentheses, such as participant counts (`Yes (N=18)`) or accuracies (`97 (N=2)`).
 - Every column needs an entry in `datasets/explanations.csv` (headers `Column` and `Explanation`).
 
-### `datasets/bibtexs.bib` is the source of truth for metadata
+### `datasets/bibtexs.bib` holds the metadata
 
-The **Title**, **Authors**, **Abstract**, **Keywords**, **Study Link** and **Pages** columns are taken from the BibTeX entries. **Venue** is derived from each entry's `series`, `booktitle` and `journal` fields with the patterns in `configs/venues.yaml`: the first matching tag wins, and studies matching none get *Other*.
+The **Title**, **Authors**, **Abstract**, **Keywords**, **Study Link** and **Pages** columns come from the BibTeX entries and are not stored in `data.csv`; the app, the update scripts and the human-validation app join them on ID when they load the data (`bibtex_metadata.load_study_data()`). **Venue** is derived from each entry's `series`, `booktitle` and `journal` fields with the patterns in `configs/venues.yaml`: the first matching tag wins, and studies matching none get *Other*.
 
 - Each entry's citation key starts with the study ID: `<ID>_<first author's last name>_<year>`, e.g. `@article{7_simpson_2008, ...}`.
 - Write one field per line (`field = {value},`) and put the entry's closing brace at the start of a line; the parser relies on this format.
-- To change these columns, edit the BibTeX file (or `venues.yaml`) and run
+- To change these columns, edit the BibTeX file (or `venues.yaml`). The website shows them as the last columns, in the order Title, Authors, Abstract, Keywords, Venue, Pages, Study Link, which the column toggles and the CSV downloads follow.
+- To list studies whose entry or fields are missing (they show as N/A), run
 
   ```bash
   python bibtex_metadata.py
   ```
 
-  This copies the values into `data.csv` as its last columns, in the order Title, Authors, Abstract, Keywords, Venue, Pages, Study Link (the order of the column toggles and downloads). It only changes cells that differ from the BibTeX file, and running it twice changes nothing. The app applies the BibTeX values on load anyway, so the website is always up to date; the sync keeps the CSV, the update scripts and the downloads consistent with it.
+  It fails if a study in `data.csv` has no BibTeX entry at all.
 
 ### Derived files used by the views
 
@@ -315,7 +317,7 @@ If the citation or co-author matrix is missing, the Timeline View falls back to 
 
 The workflow `.github/workflows/update-matrices.yml` runs when a pull request into `master` is merged, and can also be started manually from the *Actions* tab. It
 
-1. syncs the BibTeX metadata into `data.csv` (`python bibtex_metadata.py`),
+1. checks that every study has a BibTeX entry (`python bibtex_metadata.py`),
 2. runs `git_actions_scripts/update_similarity_matrices_and_author_connections.py`, which recomputes the Database Similarity, creates embeddings for new studies and recomputes the Abstract Similarity, and rebuilds the co-author matrix,
 3. commits the changed files back to the repository.
 
@@ -334,7 +336,7 @@ The script `update_similarity_matrices.py` does the same without rebuilding the 
 
 ### Initial computation or full rebuild
 
-The notebooks in `computation_notebooks/` compute the derived files from scratch:
+The notebooks in `computation_notebooks/` compute the derived files from scratch. They predate the BibTeX-only metadata and read `data.csv` directly; when re-running them, load the data with `bibtex_metadata.load_study_data()` instead, so that Title, Authors, Abstract and Keywords are present:
 
 | Notebook | Output |
 |---|---|

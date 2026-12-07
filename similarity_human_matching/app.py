@@ -17,6 +17,7 @@ Then open:  http://localhost:5001
 
 import os
 import json
+import sys
 import pandas as pd
 import numpy as np
 from datetime import datetime, timezone
@@ -25,6 +26,9 @@ from flask import Flask, render_template, request, redirect, url_for
 # ── paths ──────────────────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, '..', 'datasets')
+# data.csv holds only the annotations; the BibTeX columns are joined on load
+sys.path.insert(0, os.path.join(BASE_DIR, '..'))
+from bibtex_metadata import load_study_data
 ASSIGNMENTS_FILE      = os.path.join(BASE_DIR, 'pair_assignments.json')
 ABSTRACT_RATINGS_FILE = os.path.join(BASE_DIR, 'ratings_abstract.json')
 DOCUMENT_RATINGS_FILE = os.path.join(BASE_DIR, 'ratings_document.json')
@@ -40,7 +44,8 @@ TASKS            = ('abstract', 'document')
 TASK_LABELS      = {'abstract': 'Abstract Similarity', 'document': 'Document Similarity'}
 
 # Columns excluded from the document view
-DOC_EXCLUDED_COLS = {'ID', 'Title', 'Abstract', 'Main Author', 'Authors', 'Year', 'Study Link'}
+# Venue and Pages were not part of the data when the ratings were collected
+DOC_EXCLUDED_COLS = {'ID', 'Title', 'Abstract', 'Main Author', 'Authors', 'Year', 'Study Link', 'Venue', 'Pages'}
 
 # Ordered panel groups for the document view (mirrors earXplore modal)
 DOC_GROUP_ORDER = [
@@ -155,7 +160,7 @@ def load_assignments() -> dict:
 
 def load_abstracts() -> dict:
     """Return {str(id): abstract_text} for all papers."""
-    df     = pd.read_csv(os.path.join(DATA_DIR, 'data.csv'))
+    df     = load_study_data()
     result = {}
     for _, row in df.iterrows():
         abstract = row.get('Abstract', '')
@@ -180,7 +185,7 @@ def load_document_panels() -> dict:
     Return {str(id): [{'panel': name, 'fields': [{'label': l, 'value': v}]}]}
     Groups are ordered like the earXplore modal. Excluded columns are skipped.
     """
-    df     = pd.read_csv(os.path.join(DATA_DIR, 'data.csv'))
+    df     = load_study_data()
     result = {}
 
     for _, row in df.iterrows():

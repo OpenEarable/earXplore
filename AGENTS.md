@@ -13,11 +13,11 @@ There is no build step, no database server and no test suite. The data lives in 
 | Path | What it is |
 |---|---|
 | `app.py` | All routes, data loading (`load_data`), sidebar generation (`generate_sidebar_panels`), forms, chatbot proxy, BibTeX export. |
-| `bibtex_metadata.py` | Flask-free module: BibTeX parsing, venue tagging, and the `data.csv` sync (`python bibtex_metadata.py`). Imported by `app.py`; safe to import from CI and notebooks. |
+| `bibtex_metadata.py` | Flask-free module: BibTeX parsing, venue tagging, `load_study_data()` (data.csv plus the BibTeX columns) and an entry check (`python bibtex_metadata.py`). Imported by `app.py`, the update scripts and `similarity_human_matching/app.py`; safe to import from CI and notebooks. |
 | `configs/earXplore_interaction.yaml` | Runtime configuration: paths and which columns get which filter UI. |
 | `configs/venues.yaml` | Ordered regex patterns that map a BibTeX venue to a Venue tag. |
-| `datasets/data.csv` | One row per study. |
-| `datasets/bibtexs.bib` | One entry per study; source of truth for the bibliographic columns. |
+| `datasets/data.csv` | One row per study, hand-annotated columns only, ordered by Year then ID. |
+| `datasets/bibtexs.bib` | One entry per study; the only source of the bibliographic columns. |
 | `datasets/explanations.csv` | Tooltip text, one row per `data.csv` column. |
 | `datasets/{abstract_similarity,database_similarity,interconnections}/` | Derived matrices (see below). `interconnections/extracted_citations/paper_<ID>_citations.bib` are the GROBID-extracted reference lists. |
 | `templates/base.html` | Layout, sidebar, modals, chatbot; passes all server data to the browser as `data-*` attributes on `<body>`. |
@@ -27,7 +27,7 @@ There is no build step, no database server and no test suite. The data lives in 
 | `static/scripts/{filter,tokenSearch,studyLogger}.mjs`, `add_study.js` | Column toggles, search-box filters, opt-in usage logger for the user study (its button is commented out in `base.html`; uncomment to re-enable), contribution form. |
 | `static/scripts/nouislider.js` | Vendored third-party library. Do not edit. |
 | `git_actions_scripts/update_similarity_matrices*.py` | Recompute the Database and Abstract Similarity (and the co-author matrix); run by the GitHub Action. |
-| `.github/workflows/update-matrices.yml` | Runs on merged PRs into `master`: sync, update script, commit. |
+| `.github/workflows/update-matrices.yml` | Runs on merged PRs into `master`: BibTeX check, update script, commit. |
 | `computation_notebooks/` | Initial computation of the matrices and the analyses behind the paper's figures. Not part of the app. |
 | `similarity_human_matching/` | Separate small Flask app used for the paper's human validation of the similarity metrics. Its `ratings_*.json` and `pair_assignments.json` are research data: do not modify them. |
 
@@ -38,7 +38,7 @@ Out of scope: `git_actions_scripts/{search_candidates,screen_candidates,extract_
 ```bash
 pip install -r requirements.txt
 python app.py                  # http://localhost:888
-python bibtex_metadata.py      # sync BibTeX values into data.csv (idempotent)
+python bibtex_metadata.py      # list studies with a missing BibTeX entry or field
 ```
 
 With no test suite, verify changes through Flask's test client. Every route should return 200:
@@ -51,13 +51,13 @@ python -c "import app; c = app.app.test_client(); print([(r, c.get(r).status_cod
 
 ## Data invariants
 
-- **Study IDs are permanent.** `ID` keys the BibTeX citation keys, the row and column labels of every matrix, the embeddings, `extracted_citations/paper_<ID>_citations.bib` and the participants' usage logs. Never renumber or reuse an ID; a new study gets the next free ID.
-- **The BibTeX file is the source of truth** for `Title`, `Authors`, `Abstract`, `Keywords`, `Venue`, `Pages` and `Study Link` (`bibtex_metadata.DERIVED_COLUMNS`). They are always the last columns of the data, in that order, which the toggle menu, the table and the CSV downloads follow. Edit the `.bib` (or `venues.yaml` for Venue) and run `python bibtex_metadata.py`; do not hand-edit those columns in `data.csv`, since the sync and the app overwrite them. The app applies them again on every load, so the website never shows stale CSV values.
+- **Study IDs are permanent.** `ID` keys the BibTeX citation keys, the row and column labels of every matrix, the embeddings, `extracted_citations/paper_<ID>_citations.bib`, the human-validation ratings and the participants' usage logs. Never renumber or reuse an ID; a new study gets the next free ID, whatever its year. Rows of `data.csv` and the app's data are ordered by Year, then ID; the update scripts sort by ID, so the matrices stay in ID order.
+- **The BibTeX file is the only source** of `Title`, `Authors`, `Abstract`, `Keywords`, `Venue`, `Pages` and `Study Link` (`bibtex_metadata.DERIVED_COLUMNS`). They are not columns of `data.csv`: every reader joins them on ID at load time (`apply_bibtex_metadata` in the app, `load_study_data()` elsewhere), so never read them from `data.csv` directly. They are always the last columns of the loaded data, in that order, which the toggle menu, the table and the CSV downloads follow. Fields missing from an entry show as `N/A`; `python bibtex_metadata.py` lists them.
 - **BibTeX format the parser relies on:** citation key `<ID>_<first author's last name>_<year>`, one field per line as `field = {value},`, and the entry's closing `}` at the start of a line. The parser is a regex, not a BibTeX library.
 - **Venue tags:** the venue text is `series | booktitle | journal`; the first tag in `venues.yaml` whose pattern matches wins, otherwise `Other`. Keep specific tags above broad ones (`CHI EA` before `CHI`, `UbiComp Companion` before `ISWC`). A venue gets its own tag at about three studies.
 - **Columns:** `<Panel>_PANEL_<Criterion>` puts a column into that sidebar panel; unprefixed columns go to *General Information* unless they are listed in `metadata-sidebar-categories`. Panels show their widgets (sliders, checkboxes, search boxes) in column order (`Panel.widgets`); the Metadata panel follows the order of `metadata-sidebar-categories` instead. The performance and device-model blocks always come last in their panels. Every column needs a row in `explanations.csv`. The 33 criteria are all columns except `ID`, `Abstract`, `Study Link`, `Title`, `Authors`, `Pages` and `Venue`.
 - **Cell values:** in the filterable columns, multiple values are comma-separated, so a single value must not contain a comma. Empty cells become `N/A` on load. The parenthetical columns use `Value (details)`, e.g. `Yes (N=18)`, and the performance columns use `97 (N=2)`; filters use the part before the parenthesis. Reuse existing labels rather than adding near-duplicates; the paper describes the label consolidation.
-- **Reading `data.csv` from Python without reformatting it:** use `pd.read_csv(path, dtype=str, keep_default_na=False)` and write back with the file's own CRLF line endings. Default `read_csv` turns integer columns with gaps into floats. `bibtex_metadata.sync_data_csv` shows the pattern.
+- **Reading `data.csv` from Python without reformatting it:** use `pd.read_csv(path, dtype=str, keep_default_na=False)` and write back with the file's own CRLF line endings. Default `read_csv` turns integer columns with gaps into floats.
 
 ## Derived data
 
@@ -68,7 +68,7 @@ python -c "import app; c = app.app.test_client(); print([(r, c.get(r).status_cod
 | `interconnections/coauthor_matrix.csv` | update script, `author_connections_timeline.ipynb` | Exact (case-insensitive) author-name overlap, using the BibTeX author lists. |
 | `interconnections/citation_matrix.csv` | `grobid_citations_metadata.ipynb` only | Row cites column. Needs the PDFs and a GROBID server; never updated automatically. |
 
-Do not hand-edit these files. The GitHub Action regenerates and commits them after every merged PR into `master`, so run the same steps locally (`python bibtex_metadata.py`, then the update script) if your change affects them. Otherwise the bot commit will produce a diff you did not expect.
+Do not hand-edit these files. The GitHub Action regenerates and commits them after every merged PR into `master`, so run the update script locally if your change affects them (for example an edited keyword in the `.bib`, which feeds the Database Similarity). Otherwise the bot commit will produce a diff you did not expect. The notebooks predate the BibTeX-only metadata and read `data.csv` directly; use `bibtex_metadata.load_study_data()` when re-running them.
 
 ## Code conventions
 

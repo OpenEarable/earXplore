@@ -1,18 +1,18 @@
-"""BibTeX is the source of truth for the bibliographic study metadata.
+"""BibTeX is the only source of the bibliographic study metadata.
 
 datasets/bibtexs.bib supplies Title, Authors, Abstract, Keywords, Study Link,
-Pages and Venue; every other column of datasets/data.csv is hand-annotated.
+Pages and Venue; datasets/data.csv holds only the hand-annotated columns.
 Venue is not a BibTeX field: it is a tag derived from the entry's series,
 booktitle and journal with the patterns in configs/venues.yaml.
 
-The app applies these values when it loads the data, and running this module
-copies them into data.csv, so that the update scripts, the notebooks and
-anyone reading the CSV see the same values:
+Anything that needs these columns joins them on ID when it loads the data:
+the app, the update scripts and the notebooks via load_study_data(). Running
+the module lists the studies whose BibTeX entry or fields are missing:
 
     python bibtex_metadata.py
 
-The GitHub Action runs it before recomputing the similarity matrices. This
-module needs only pandas and PyYAML (no Flask), so CI can import it.
+The GitHub Action runs that check before recomputing the similarity matrices.
+This module needs only pandas and PyYAML (no Flask), so CI can import it.
 """
 import os
 import re
@@ -45,7 +45,7 @@ VENUE_FIELDS = ("series", "booktitle", "journal")
 # Tag for studies whose venue text matches no pattern in venues.yaml
 OTHER_VENUE = "Other"
 
-# All columns this module fills. They always come last in the data, in this
+# All columns this module adds. They always come last in the data, in this
 # order, which the toggle menu, the table and the CSV downloads follow.
 DERIVED_COLUMNS = ["Title", "Authors", "Abstract", "Keywords", VENUE_COLUMN, "Pages", "Study Link"]
 
@@ -179,8 +179,8 @@ def load_bibtex_metadata(bibtex_path, venues_path):
                 value = _format_keywords(value)
             elif field == 'numpages':
                 value = _page_count(value, fields.get('pages', ''))
-            # Fields the entry does not define are left out, so the CSV value
-            # survives — a few entries have no abstract or keywords.
+            # Fields the entry does not define are left out and show as N/A
+            # (a CSV column of the same name would survive, see apply_bibtex_metadata)
             if value:
                 row[column] = value
         row[VENUE_COLUMN] = derive_venue(fields, venue_patterns)
@@ -205,9 +205,9 @@ def load_bibtex_entries(bibtex_path):
 
 
 def apply_bibtex_metadata(df, bibtex_path, venues_path):
-    """Overwrite the DERIVED_COLUMNS of ``df`` with the BibTeX values, keyed on
-    ID, and move them to the end in DERIVED_COLUMNS order. IDs without a BibTeX
-    entry keep whatever the CSV held."""
+    """Add the DERIVED_COLUMNS to ``df`` from the BibTeX values, keyed on ID,
+    at the end in DERIVED_COLUMNS order. Values the BibTeX lacks stay empty
+    (NaN), or keep the CSV value if ``df`` already has that column."""
     metadata = load_bibtex_metadata(bibtex_path, venues_path)
     if not metadata:
         return df
@@ -237,32 +237,36 @@ def paths_from_config(config_path=CONFIG_PATH):
     )
 
 
-def sync_data_csv(config_path=CONFIG_PATH):
-    """Copy the BibTeX-derived columns into data.csv in place.
+def load_study_data(config_path=CONFIG_PATH):
+    """data.csv with the BibTeX columns added, as the app sees it.
 
-    Everything is read as text and written back with the file's own line
-    endings, so only cells whose BibTeX value differs change, and the derived
-    columns are moved to the end in DERIVED_COLUMNS order. Returns the number of
-    changed cells and whether the column order changed.
+    Use this instead of reading data.csv directly whenever Title, Authors,
+    Abstract, Keywords, Venue, Pages or Study Link are needed.
     """
     database_path, bibtex_path, venues_path = paths_from_config(config_path)
-    with open(database_path, encoding='utf-8', newline='') as f:
-        newline = '\r\n' if '\r\n' in f.readline() else '\n'
-    before = pd.read_csv(database_path, dtype=str, keep_default_na=False)
-    after = apply_bibtex_metadata(before.copy(), bibtex_path, venues_path)
-    after = after.fillna('').astype(str)
+    return apply_bibtex_metadata(pd.read_csv(database_path), bibtex_path, venues_path)
 
-    changed = sum(
-        int((after[col] != before[col]).sum()) if col in before.columns
-        else int((after[col] != '').sum())
-        for col in DERIVED_COLUMNS
-    )
-    reordered = list(after.columns) != list(before.columns)
-    after.to_csv(database_path, index=False, lineterminator=newline)
-    return changed, reordered
+
+def check_bibtex(config_path=CONFIG_PATH):
+    """List the studies of data.csv whose BibTeX entry or fields are missing.
+
+    Returns ``(ids_without_entry, {id: [missing columns]})``.
+    """
+    database_path, bibtex_path, venues_path = paths_from_config(config_path)
+    ids = pd.read_csv(database_path, dtype=str, keep_default_na=False)['ID'].str.strip()
+    metadata = load_bibtex_metadata(bibtex_path, venues_path)
+    without_entry = [i for i in ids if i not in metadata]
+    missing_fields = {i: [c for c in DERIVED_COLUMNS if c not in metadata[i]]
+                      for i in ids if i in metadata}
+    return without_entry, {i: cols for i, cols in missing_fields.items() if cols}
 
 
 if __name__ == "__main__":
-    changed_cells, reordered = sync_data_csv(sys.argv[1] if len(sys.argv) > 1 else CONFIG_PATH)
-    print(f"data.csv synced with the BibTeX file: {changed_cells} cell(s) changed"
-          + (", columns reordered" if reordered else ""))
+    without_entry, missing_fields = check_bibtex(sys.argv[1] if len(sys.argv) > 1 else CONFIG_PATH)
+    for study_id, columns in missing_fields.items():
+        print(f"ID {study_id}: BibTeX entry has no {', '.join(columns)} (shown as N/A)")
+    if without_entry:
+        # A study without an entry has no title or abstract, and its abstract
+        # cannot be embedded: stop the GitHub Action here
+        sys.exit(f"No BibTeX entry for ID(s) {', '.join(without_entry)}")
+    print(f"Every study has a BibTeX entry ({len(missing_fields)} with missing fields)")

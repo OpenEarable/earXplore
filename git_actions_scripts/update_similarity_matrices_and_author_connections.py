@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import pandas as pd
 import re
@@ -11,7 +12,11 @@ import time
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-df = pd.read_csv('datasets/data.csv')
+# data.csv holds only the annotations; Abstract, Authors and Keywords come from the BibTeX
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from bibtex_metadata import load_study_data
+# Sorted by ID, so the matrices keep their row and column order whatever the CSV order is
+df = load_study_data().sort_values('ID', ignore_index=True)
 
 ## DATABASE SIMILARITY RECOMPUTE
 
