@@ -75,7 +75,7 @@
  *   header_button_clicked
  *     The user clicked a button or link in the top header bar that is NOT
  *     one of the four main view nav links. Includes "Add Study", the
- *     "EarXplore Paper" arXiv link, and similar header actions.
+ *     "EarXplore Paper" link, and similar header actions.
  *     Extra fields:
  *       el.text {string} – visible button label.
  *       el.href {string} – target URL if the button contains a link.

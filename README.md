@@ -106,7 +106,7 @@ Settings go into a `.env` file in the repository root (never commit it). Only `S
 | Variable | Used for |
 |---|---|
 | `SECRET_KEY` | Any long random string. Keeps forms valid across restarts and worker processes. |
-| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_DEFAULT_SENDER`, `RECIPIENTS` | The *Add Study* and *Report Mistake* forms, which are e-mailed to `RECIPIENTS`. Add `MAIL_USERNAME` and `MAIL_PASSWORD` if the server needs a login. |
+| `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_DEFAULT_SENDER`, `RECIPIENTS` | The *Add Study* and *Report Mistake* forms, which are e-mailed to `RECIPIENTS` (several addresses separated by commas). Add `MAIL_USERNAME` and `MAIL_PASSWORD` if the server needs a login. |
 | `LLM_API_URL`, `LLM_API_KEY`, `LLM_MODEL` | EarBot. Any OpenAI-compatible chat-completions endpoint. The app sends no system prompt, so EarBot's instructions have to be set up at the provider. |
 | `GEMINI_API_KEY` | Recomputing the Abstract Similarity (text embeddings). |
 | `BEHIND_PROXY` | `true` behind a reverse proxy (see below). |
