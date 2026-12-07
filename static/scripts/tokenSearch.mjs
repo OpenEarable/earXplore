@@ -184,7 +184,7 @@ $(document).ready(function () {
     renderSuggestions(col, getMatches(col, query));
   });
 
-  // Columns without a suggestion list (Abstract) are free text: Enter adds the typed query
+  // Columns without a suggestion list (Title, Abstract) are free text: Enter adds the typed query
   $(".token-search-input").each(function () {
     const col = $(this).data("col");
     if (!_tokenSearchOptions[col]?.length)

@@ -65,6 +65,9 @@ OTHER_THRESHOLD_RARE_VALUES = {}
 # Columns that use token-search UI instead of checkboxes (opt-in filter: empty = show all)
 TOKEN_SEARCH_COLUMNS = []
 
+# Token-search columns searched by keyword (substring) instead of by picking whole values
+FREE_TEXT_COLUMNS = {"Title", "Abstract"}
+
 # Computed at startup: { column: sorted list of unique individual options }
 TOKEN_SEARCH_OPTIONS = {}
 
@@ -390,6 +393,10 @@ def load_data(config_path):
     # Compute unique individual options for token-search columns
     TOKEN_SEARCH_OPTIONS = {}
     for col in TOKEN_SEARCH_COLUMNS:
+        # Free-text columns get no suggestion list, so tokenSearch.mjs lets the user
+        # type any keyword and dataUtility.mjs matches it anywhere in the text
+        if col in FREE_TEXT_COLUMNS:
+            continue
         options = set()
         for row in data:
             raw = row.get(col, 'N/A')
@@ -627,8 +634,8 @@ def generate_sidebar_panels(data, explanations):
         for panel in sidebar_panels:
             if panel.value == "Metadata":
                 existing_cols = {entry['column'] for entry in panel.token_search_block}
-                # Abstract has no suggestion list (it is removed from data before
-                # TOKEN_SEARCH_OPTIONS is built), so tokenSearch.mjs treats it as free text
+                # Title and Abstract (FREE_TEXT_COLUMNS) have no suggestion list,
+                # so tokenSearch.mjs treats them as free text
                 for col in ["Authors", "Title", "Abstract"]:
                     if col in TOKEN_SEARCH_COLUMNS and col not in existing_cols:
                         panel.token_search_block.append({'column': col, 'label': col, 'explanation': explanations.get(col, None)})

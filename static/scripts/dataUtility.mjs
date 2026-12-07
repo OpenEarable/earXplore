@@ -169,14 +169,6 @@ console.groupEnd();
  */
 const abstracts = $("body").data("abstracts");
 
-// Abstract search is free text: a token matches when it appears anywhere in the
-// abstract, ignoring case and accents. Abstracts are not part of `data`, so look them up by ID.
-const FREE_TEXT_COL = "Abstract";
-const normalizeText = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-const _normalizedAbstracts = new Map(
-  (abstracts || []).map(elem => [elem["ID"], normalizeText(String(elem["Abstract"] || ""))])
-);
-
 /**
  * The titles for the studies passed from the backend.
  *
@@ -184,6 +176,17 @@ const _normalizedAbstracts = new Map(
  * @type {Array}
  */
 const titles = $("body").data("titles");
+
+// Title and Abstract search is free text: a token matches when it appears anywhere in
+// the text, ignoring case and accents. Abstracts are not part of `data`, so both are
+// looked up by ID: { column: Map(ID -> normalized text) }.
+const normalizeText = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const _freeTextByCol = Object.fromEntries(
+  [["Abstract", abstracts], ["Title", titles]].map(([col, entries]) => [
+    col,
+    new Map((entries || []).map(elem => [elem["ID"], normalizeText(String(elem[col] || ""))])),
+  ])
+);
 
 
 /**
@@ -437,8 +440,8 @@ function filterData(filters) {
     const tokenFilters = filters.tokenFilters || {};
     for (const [col, tokens] of Object.entries(tokenFilters)) {
       if (!tokens || tokens.length === 0) continue;
-      if (col === FREE_TEXT_COL) {
-        const text = _normalizedAbstracts.get(dataItem["ID"]) || "";
+      if (_freeTextByCol[col]) {
+        const text = _freeTextByCol[col].get(dataItem["ID"]) || "";
         if (!tokens.some(token => text.includes(normalizeText(token)))) return false;
         continue;
       }
