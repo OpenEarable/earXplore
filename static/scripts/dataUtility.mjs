@@ -953,4 +953,4 @@ function makeTableSortable($table) {
   });
 }
 
-export  {data, initDownloadButtons, makeTableSortable, updateFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};
+export  {data, initDownloadButtons, makeTableSortable, defaultColor, getDeviceModelLabels, getOtherGroupedLabels, updateFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};
