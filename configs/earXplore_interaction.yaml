@@ -51,3 +51,8 @@ other-threshold-columns: ["Keywords", "Sensing_PANEL_Sensors", "Study_PANEL_Eval
   "Study_PANEL_Evaluation of Device-Related Conditions",
   "Study_PANEL_Evaluation of Environment-Related Conditions", "Gesture"]
 token-search-columns: ["Main Author", "Gesture", "Keywords", "Authors", "Title", "Abstract"]
+
+# The "Start Recording Usage" button of the user-study logger (studyLogger.mjs).
+# Participants' interactions are recorded in their browser and downloaded as a file;
+# nothing is sent to the server. Off since the user study is over.
+study-logger: false

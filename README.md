@@ -243,7 +243,7 @@ Used by the update script and the notebook that create the abstract embeddings.
 
 ## Configuration via YAML
 
-Most of the platform's behaviour is configured in `configs/earXplore_interaction.yaml` rather than in code. The app reads it on every page load.
+Most of the platform's behaviour is configured in `configs/earXplore_interaction.yaml` rather than in code. The app rereads it, and the data files it names, as soon as one of them changes, without a restart.
 
 | Key | Purpose |
 |---|---|
@@ -266,6 +266,7 @@ Most of the platform's behaviour is configured in `configs/earXplore_interaction
 | `device-model-column` / `device-model-options` | The column and fixed options of the Device Model keyword filter. |
 | `other-threshold-columns` | Columns where values occurring at most twice are grouped into *Other*. |
 | `token-search-columns` | Columns filtered through a search box instead of checkboxes. Selecting nothing means no constraint. *Title* and *Abstract* are free-text searches matching any typed keyword; the others suggest existing values. |
+| `study-logger` | `true` shows the *Start Recording Usage* button of the user-study logger, which records a participant's interactions in their browser and downloads them as a JSON file. Off by default. |
 
 Notes:
 

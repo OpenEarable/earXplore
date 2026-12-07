@@ -83,6 +83,9 @@ TOKEN_SEARCH_OPTIONS = {}
 # Timeline Views (the other metadata columns have too many distinct values)
 COLOURABLE_METADATA_CATEGORIES = []
 
+# Whether the pages include the user-study logger (studyLogger.mjs and its button)
+STUDY_LOGGER = False
+
 app = Flask(__name__)
 
 load_dotenv() # Load environment variables from .env file
@@ -228,7 +231,7 @@ def load_data(config_path):
         return f"Error parsing configuration file {config_path}: {e}"
     
     explanations_path = config.get("explanations-path", "explanations.csv")
-    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SLIDER_CAPS, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS, COLOURABLE_METADATA_CATEGORIES
+    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SLIDER_CAPS, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS, COLOURABLE_METADATA_CATEGORIES, STUDY_LOGGER
     EXCLUDED_SIDEBAR_CATEGORIES = config.get("excluded-sidebar-categories", [])
     METADATA_SIDEBAR_CATEGORIES = config.get("metadata-sidebar-categories", [])
     SLIDER_CATEGORIES = config.get("slider-categories", [])
@@ -253,6 +256,7 @@ def load_data(config_path):
     OTHER_THRESHOLD_COLUMNS = config.get("other-threshold-columns", [])
     TOKEN_SEARCH_COLUMNS = config.get("token-search-columns", [])
     COLOURABLE_METADATA_CATEGORIES = config.get("colourable-metadata-categories", [])
+    STUDY_LOGGER = config.get("study-logger", False) is True
 
     try:
         # data.csv plus the BibTeX columns (Title, Authors, Abstract, Keywords, Venue,
@@ -674,6 +678,7 @@ def _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles):
         special_orders=json.dumps(SPECIAL_ORDERS),
         # Columns the Similarity and Timeline Views do not offer for colouring the nodes
         excluded_categories=json.dumps(_colour_excluded_categories()),
+        study_logger=STUDY_LOGGER,
     )
 
 

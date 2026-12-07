@@ -23,11 +23,13 @@
       type="text/css"
       href="{{ url_for('static', filename='styles/base.css') }}"
     />
+    {% if study_logger %}
     <link
       rel="stylesheet"
       type="text/css"
       href="{{ url_for('static', filename='styles/studyLogger.css') }}"
     />
+    {% endif %}
     {% block styles %} {% endblock styles %} {# Scripts #}
     <script src="{{ url_for('static', filename='scripts/nouislider.js') }}"></script>
     {# From CDNs #}
@@ -185,9 +187,9 @@
 
         {# Add Study Button #}
         <div class="d-flex align-items-center" id="nav-r">
-          {# User-study behavior recorder — participants click this to
-          start/stop logging. Hidden since the user study is over; the logic in
-          studyLogger.mjs stays, so uncommenting the button re-enables it.
+          {# User-study behavior recorder: participants click this to
+          start/stop logging. Switched on with study-logger in the config #}
+          {% if study_logger %}
           <button
             id="study-log-btn"
             class="add-study-button"
@@ -197,7 +199,7 @@
             <span class="sl-dot" aria-hidden="true"></span>
             <span class="navbar-text sl-label">Start Recording Usage</span>
           </button>
-          #}
+          {% endif %}
           <a href="{{ url_for('add_study')}}">
             <button class="add-study-button">
               <span class="navbar-text"> Add study or report mistake! </span>
@@ -668,6 +670,7 @@
       </div>
     </div>
 
+    {% if study_logger %}
     {# Study logger: participant-code entry modal #}
     <div
       class="modal fade"
@@ -713,6 +716,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
 
     {# Java Script #}
     <script
@@ -733,10 +737,12 @@
     ></script>
 
     {% block scripts %} {% endblock scripts %}
+    {% if study_logger %}
     <script
       type="module"
       src="{{ url_for('static', filename='scripts/studyLogger.mjs') }}"
     ></script>
+    {% endif %}
     <script>
       document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
         new bootstrap.Tooltip(el);
