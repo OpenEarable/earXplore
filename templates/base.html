@@ -200,7 +200,8 @@
         {# Add Study Button #}
         <div class="d-flex align-items-center" id="nav-r">
           {# User-study behavior recorder — participants click this to
-          start/stop logging #}
+          start/stop logging. Hidden since the user study is over; the logic in
+          studyLogger.mjs stays, so uncommenting the button re-enables it.
           <button
             id="study-log-btn"
             class="add-study-button"
@@ -210,6 +211,7 @@
             <span class="sl-dot" aria-hidden="true"></span>
             <span class="navbar-text sl-label">Start Recording Usage</span>
           </button>
+          #}
           <a href="{{ url_for('add_study')}}">
             <button class="add-study-button">
               <span class="navbar-text"> Add study or report mistake! </span>

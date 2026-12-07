@@ -24,7 +24,7 @@ There is no build step, no database server and no test suite. The data lives in 
 | `static/scripts/dataUtility.mjs` | Shared frontend hub: reads the `data-*` attributes, `filterData`, `showStudyModal`, colour scales, downloads. |
 | `static/scripts/base.mjs` | Sidebar wiring, filter persistence, chatbot UI. |
 | `static/scripts/{tableView,barChart,similarity,timeline}.mjs` | One module per view; `d3DrawingUtility.mjs` holds shared D3 drawing code. |
-| `static/scripts/{filter,tokenSearch,studyLogger}.mjs`, `add_study.js` | Column toggles, search-box filters, opt-in usage logger for the user study, contribution form. |
+| `static/scripts/{filter,tokenSearch,studyLogger}.mjs`, `add_study.js` | Column toggles, search-box filters, opt-in usage logger for the user study (its button is commented out in `base.html`; uncomment to re-enable), contribution form. |
 | `static/scripts/nouislider.js` | Vendored third-party library. Do not edit. |
 | `git_actions_scripts/update_similarity_matrices*.py` | Recompute the Database and Abstract Similarity (and the co-author matrix); run by the GitHub Action. |
 | `.github/workflows/update-matrices.yml` | Runs on merged PRs into `master`: sync, update script, commit. |
