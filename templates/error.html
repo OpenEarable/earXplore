@@ -3,16 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Error Occured!</title>
+  <title>{{ heading }} - EarXplore</title>
+  {% include "_head_meta.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='styles/error.css') }}">
 </head>
 <body>
   <main>
-    <h1>Error Occurred!</h1>
-    <p>Sorry, an error occurred while processing your request.</p>
-    <p>Error Message: {{ error }}</p>
-    <p>Please try again now or later!</p>
-    <p>Feel free to contact us to resolve the issue!</p>
+    <a class="brand" href="{{ url_for('home') }}">EarXplore</a>
+    <h1>{{ heading }}</h1>
+    <p>{{ message }}</p>
+    <p class="actions">
+      {% if back %}
+      <button type="button" onclick="history.back()">Back to the form</button>
+      {% endif %}
+      <a href="{{ url_for('home') }}">Go to EarXplore</a>
+    </p>
+    <p class="contact">
+      If the problem persists, please let us know on
+      <a href="https://github.com/OpenEarable/earXplore/issues" target="_blank" rel="noopener">GitHub</a>.
+    </p>
   </main>
 </body>
 </html>

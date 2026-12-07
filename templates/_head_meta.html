@@ -1,0 +1,23 @@
+{# Shared by every page: description, link preview and favicons #}
+{% set page_description = "An open research database on interaction with earables: peer-reviewed studies annotated along 33 criteria, explorable in a tabular, graphical, similarity and timeline view." %}
+<meta name="description" content="{{ page_description }}" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="EarXplore" />
+<meta property="og:title" content="EarXplore - Earable Interaction Database" />
+<meta property="og:description" content="{{ page_description }}" />
+{% if og_image %}
+<meta property="og:image" content="{{ og_image }}" />
+<meta name="twitter:card" content="summary_large_image" />
+{% endif %}
+<link
+  rel="icon"
+  type="image/png"
+  sizes="16x16"
+  href="{{ url_for('static', filename='favicon-16x16.png') }}"
+/>
+<link
+  rel="icon"
+  type="image/png"
+  sizes="32x32"
+  href="{{ url_for('static', filename='favicon-32x32.png') }}"
+/>

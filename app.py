@@ -2,7 +2,8 @@ from flask import Flask, render_template, request, jsonify, url_for, redirect, R
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_mailman import Mail, EmailMessage
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError
+from werkzeug.exceptions import HTTPException
 from collections import Counter
 from typing import List
 from dotenv import load_dotenv
@@ -11,7 +12,6 @@ import json
 import os
 import mimetypes
 import re
-import traceback
 import yaml
 import requests
 import bibtex_metadata
@@ -94,15 +94,11 @@ app.config['MAIL_USE_TLS'] = os.getenv("MAIL_USE_TLS", "True").lower() == "true"
 app.config['MAIL_USE_SSL'] = False
 app.config['MAIL_DEFAULT_SENDER'] = os.getenv("MAIL_DEFAULT_SENDER")
 
-print(f"Mail server: {os.getenv('MAIL_SERVER')}")
-print(f"TLS enabled: {os.getenv('MAIL_USE_TLS', 'True').lower() == 'true'}")
-print(f"Default sender: {os.getenv('MAIL_DEFAULT_SENDER')}")
-
 app.config['SECRET_KEY'] = os.getenv("SECRET_KEY", os.urandom(24).hex())
 if not os.getenv("SECRET_KEY"):
     # Every worker process then makes up its own key, and a form rendered by one
     # worker fails the CSRF check when another one receives it
-    print("Warning: SECRET_KEY is not set; set it in .env when running more than one worker")
+    app.logger.warning("SECRET_KEY is not set; set it in .env when running more than one worker")
 mail = Mail(app)
 csrf = CSRFProtect(app)
 
@@ -128,6 +124,43 @@ def ratelimit_handler(e):
         "ok": False,
         "response": "You have reached the daily limit of 20 questions. Please come back tomorrow.",
     }), 429
+
+# Visitors see a short message; the details go to the server log only
+ERROR_PAGES = {
+    404: ("Page not found", "The page you are looking for does not exist."),
+    500: ("Something went wrong", "Sorry, an error occurred while loading this page. Please try again later."),
+}
+FORM_ERROR = ("Your submission could not be sent",
+              "Sorry, something went wrong on our side. Go back to the form, where your input "
+              "should still be filled in, and try again later.")
+
+# Link preview image for templates/_head_meta.html; the tag is left out until the file exists
+OG_IMAGE_PATH = os.path.join(os.path.dirname(__file__), "static", "images", "og-image.png")
+
+def error_page(status, heading=None, message=None, back=False):
+    """Render error.html; ``back`` adds a button back to the previous page (the form)."""
+    default_heading, default_message = ERROR_PAGES.get(status, ERROR_PAGES[500])
+    return render_template("error.html", heading=heading or default_heading,
+                           message=message or default_message, back=back), status
+
+@app.errorhandler(CSRFError)
+def csrf_error_handler(e):
+    return error_page(400, "This form has expired",
+                      "Forms are only valid for a limited time. Go back, reload the form and submit it again.",
+                      back=True)
+
+@app.errorhandler(HTTPException)
+def http_error_handler(e):
+    """Every other HTTP error, including unhandled exceptions (500), which Flask logs itself."""
+    if e.code in ERROR_PAGES:
+        return error_page(e.code)
+    return error_page(e.code, f"{e.code} {e.name}", e.description)
+
+@app.context_processor
+def og_image():
+    if os.path.exists(OG_IMAGE_PATH):
+        return {"og_image": url_for("static", filename="images/og-image.png", _external=True)}
+    return {"og_image": None}
 
 # Template classes for sidebar panel. `kind` tells base.html which markup to render.
 class Slider:
@@ -510,23 +543,19 @@ def load_similarity_matrix(relative_path):
     return df.columns.tolist(), df.values.tolist()
 
 def load_similarity_data():
+    """Both similarity matrices for the Similarity View, or None if one cannot be read."""
     try:
         abstract_ids, abstract_matrix = load_similarity_matrix("datasets/abstract_similarity/normalized_abstract_similarity.csv")
         database_ids, database_matrix = load_similarity_matrix("datasets/database_similarity/normalized_database_similarity.csv")
-        similarity_data = {
-            'abstract_study_ids': abstract_ids,
-            'abstract_matrix': abstract_matrix,
-            'database_study_ids': database_ids,
-            'database_matrix': database_matrix,
-        }
-    except FileNotFoundError:
-        return "similarity.csv file not found"
-    except pd.errors.EmptyDataError:
-        return "similarity.csv file is empty"
-    except Exception as e:
-        return f"Error loading similarity.csv: {e}"
-    
-    return similarity_data
+    except Exception:
+        app.logger.exception("Could not load the similarity matrices")
+        return None
+    return {
+        'abstract_study_ids': abstract_ids,
+        'abstract_matrix': abstract_matrix,
+        'database_study_ids': database_ids,
+        'database_matrix': database_matrix,
+    }
 
 def load_citation_data(all_data_ids=None):
     # Load citation and co-author matrices for timeline view.
@@ -567,7 +596,7 @@ def load_citation_data(all_data_ids=None):
         csv_path = os.path.join(os.path.dirname(__file__), "datasets/interconnections/citation_matrix.csv")
         citation_matrix = load_matrix(csv_path)
     except Exception as e:
-        print(f"Warning: could not load citation matrix: {e}")
+        app.logger.warning(f"Could not load the citation matrix: {e}")
         # Fall back to an all-zero matrix so the timeline still renders
         citation_matrix = {sid: {other: 0 for other in all_data_ids} for sid in all_data_ids}
 
@@ -575,7 +604,7 @@ def load_citation_data(all_data_ids=None):
         csv_path = os.path.join(os.path.dirname(__file__), "datasets/interconnections/coauthor_matrix.csv")
         coauthor_matrix = load_matrix(csv_path)
     except Exception as e:
-        print(f"Warning: could not load coauthor matrix: {e}")
+        app.logger.warning(f"Could not load the co-author matrix: {e}")
         coauthor_matrix = {sid: {other: 0 for other in all_data_ids} for sid in all_data_ids}
 
     return citation_matrix, coauthor_matrix
@@ -591,7 +620,8 @@ def _load_view_data():
     """
     result = load_data(config_path=CONFIG_PATH)
     if isinstance(result, str):
-        return None, (render_template("error.html", error=result), 500)
+        app.logger.error(result)
+        return None, error_page(500)
     data, explanations, abstracts, titles = result
     sidebar_panels = generate_sidebar_panels(data, explanations)
     return _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles), None
@@ -642,7 +672,8 @@ def export_bibtex():
     _, bibtex_path, _ = bibtex_metadata.paths_from_config(CONFIG_PATH)
     entries = bibtex_metadata.load_bibtex_entries(bibtex_path)
     if not entries:
-        return render_template("error.html", error="BibTeX file not found"), 500
+        app.logger.error(f"No BibTeX entries found in {bibtex_path}")
+        return error_page(500)
 
     requested = request.args.get("ids")
     if requested is not None:
@@ -705,8 +736,8 @@ def similarity():
         return err
 
     similarity_data = load_similarity_data()
-    if not isinstance(similarity_data, dict):
-        return render_template("error.html", error=similarity_data), 500
+    if similarity_data is None:
+        return error_page(500)
 
     excluded_categories = _colour_excluded_categories()
 
@@ -745,7 +776,9 @@ def add_study():
         # which is normally called by the main view routes.  If a worker receives /add_study
         # as its very first request, the globals would still hold their module-level defaults
         # (empty string / empty list), causing wrong field types in the rendered form.
-        load_data(CONFIG_PATH)
+        result = load_data(CONFIG_PATH)
+        if isinstance(result, str):
+            raise RuntimeError(result)
 
         # The annotated columns only: the BibTeX ones come from the study's entry
         database_path, _, _ = bibtex_metadata.paths_from_config(CONFIG_PATH)
@@ -843,10 +876,9 @@ def add_study():
         
         return render_template('add_study.html', form_categories=form_categories)
         
-    except Exception as e:
-        print(f"Error preparing add_study form: {e}")
-        # Fallback to basic template if data processing fails
-        return render_template('error.html', error=str(e)), 500
+    except Exception:
+        app.logger.exception("Could not build the Add Study form")
+        return error_page(500)
     
 @app.route('/submit_study', methods=['POST'])
 def submit_study():
@@ -972,22 +1004,21 @@ def submit_study():
         # Create and send the email
         recipients = os.getenv("RECIPIENTS")
         if not recipients:
-            print("Error: RECIPIENTS environment variable is not set.")
-            return jsonify({"success": False, "message": "Server is not configured to send emails. Please contact the administrator."}), 503
+            app.logger.error("RECIPIENTS is not set; cannot send the study submission")
+            return error_page(503, *FORM_ERROR, back=True)
         msg = EmailMessage(
             subject=f"earXplore: New Study - {processed_data.get('title', 'Untitled')}",
             to=[recipients],
             body=body
         )
         msg.send()
-        
-        print("Email sent successfully!")
+
+        app.logger.info("Study submission sent")
         return redirect(url_for('home', success='study_submitted'))
 
-    except Exception as e:
-        print(f"Error processing form submission: {str(e)}")
-        traceback.print_exc()
-        return jsonify({"success": False, "message": str(e)}), 500
+    except Exception:
+        app.logger.exception("Could not send the study submission")
+        return error_page(500, *FORM_ERROR, back=True)
 
 @app.route('/submit_mistake', methods=['POST'])
 def submit_mistake():
@@ -1005,12 +1036,10 @@ def submit_mistake():
         body += f"Description: {mistake_data.get('description', 'No description provided')}\n\n"
         body += f"Reporter Email: {mistake_data.get('email', 'No email provided')}"
 
-        print(f"Body of the email:\n{body}\n")
-
         recipients = os.getenv("RECIPIENTS")
         if not recipients:
-            print("Error: RECIPIENTS environment variable is not set.")
-            return jsonify({"success": False, "message": "Server is not configured to send emails. Please contact the administrator."}), 503
+            app.logger.error("RECIPIENTS is not set; cannot send the mistake report")
+            return error_page(503, *FORM_ERROR, back=True)
         
         # Create and send the email
         msg = EmailMessage(
@@ -1019,15 +1048,16 @@ def submit_mistake():
             to=[recipients],
         )
         msg.send()
-        
-        print("Email sent successfully!")
+
+        app.logger.info("Mistake report sent")
         return redirect(url_for('home', success='mistake_reported'))
 
-    except Exception as e:
-        print(f"Error processing mistake report: {str(e)}")
-        traceback.print_exc()
-        return jsonify({"success": False, "message": str(e)}), 500
+    except Exception:
+        app.logger.exception("Could not send the mistake report")
+        return error_page(500, *FORM_ERROR, back=True)
     
+CHAT_UNAVAILABLE = "Sorry, EarBot is not available at the moment. Please try again later."
+
 @app.post("/api/chat")
 @csrf.exempt
 @limiter.limit("20 per day")
@@ -1057,12 +1087,8 @@ def chat():
     kit_api_key = os.getenv("LLM_API_KEY")
 
     if not llm_url or not kit_api_key:
-        return jsonify(
-            {
-                "ok": False,
-                "response": "Server configuration error: missing LLM_API_URL or LLM_API_KEY.",
-            }
-        ), 200
+        app.logger.error("LLM_API_URL or LLM_API_KEY is not set; EarBot is unavailable")
+        return jsonify({"ok": False, "response": CHAT_UNAVAILABLE}), 200
 
     headers = {
         "Authorization": f"Bearer {kit_api_key}",
@@ -1090,9 +1116,8 @@ def chat():
         )
 
         if not reply:
-            return jsonify(
-                {"ok": False, "response": "LLM returned no text reply."}
-            ), 200
+            app.logger.error("The LLM response held no text reply")
+            return jsonify({"ok": False, "response": CHAT_UNAVAILABLE}), 200
 
         return jsonify({"ok": True, "response": reply}), 200
 
@@ -1101,15 +1126,10 @@ def chat():
             {"ok": False, "response": "The LLM request timed out. Please try again."}
         ), 200
 
-    except requests.RequestException as exc:
-        return jsonify(
-            {"ok": False, "response": f"LLM request failed: {str(exc)}"}
-        ), 200
-
-    except Exception as exc:
-        return jsonify(
-            {"ok": False, "response": f"Unexpected server error: {str(exc)}"}
-        ), 200
+    except Exception:
+        # The exception text can name the provider's URL, so it stays in the log
+        app.logger.exception("The LLM request failed")
+        return jsonify({"ok": False, "response": CHAT_UNAVAILABLE}), 200
 
 
 if __name__ == "__main__":
