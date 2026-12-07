@@ -252,7 +252,7 @@ Most of the platform's behaviour is configured in `configs/earXplore_interaction
 | `bibtex-path` | The BibTeX file, the source of truth for the bibliographic columns. |
 | `venues-path` | The patterns that derive the Venue tag from each BibTeX entry. |
 | `excluded-sidebar-categories` | Columns that get no filter in the sidebar. |
-| `metadata-sidebar-categories` | Columns grouped into the *Metadata* panel. |
+| `metadata-sidebar-categories` | Columns of the *Metadata* panel, in the order the panel shows them. |
 | `slider-categories` | Numeric columns rendered as range sliders. |
 | `select-deselect-all-categories` | Columns with select/deselect-all buttons. |
 | `exclusive-filtering-categories` | Columns that support exclusive matching (all values of a study must be selected). |
@@ -294,7 +294,7 @@ The **Title**, **Authors**, **Abstract**, **Keywords**, **Study Link** and **Pag
   python bibtex_metadata.py
   ```
 
-  This copies the values into `data.csv`. It only changes cells that differ from the BibTeX file, and running it twice changes nothing. The app applies the BibTeX values on load anyway, so the website is always up to date; the sync keeps the CSV, the update scripts and the downloads consistent with it.
+  This copies the values into `data.csv` as its last columns, in the order Title, Authors, Abstract, Keywords, Venue, Pages, Study Link (the order of the column toggles and downloads). It only changes cells that differ from the BibTeX file, and running it twice changes nothing. The app applies the BibTeX values on load anyway, so the website is always up to date; the sync keeps the CSV, the update scripts and the downloads consistent with it.
 
 ### Derived files used by the views
 

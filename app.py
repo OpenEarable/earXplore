@@ -130,8 +130,10 @@ def ratelimit_handler(e):
         "response": "You have reached the daily limit of 20 questions. Please come back tomorrow.",
     }), 429
 
-# Template classes for sidebar panel
+# Template classes for sidebar panel. `kind` tells base.html which markup to render.
 class Slider:
+    kind = "slider"
+
     def __init__(self, value:str, min_value:int, max_value:int, explanation:str = None, unbounded_max:bool = False):
         self.value = value
         self.min_value = min_value
@@ -140,6 +142,8 @@ class Slider:
         self.unbounded_max = unbounded_max
 
 class Filter:
+    kind = "filter"
+
     def __init__(self, value:str, explanation:str = None, unique_values:List[str] = None, exclusive_filtering:bool = False, select_deselect_all:bool = False):
         self.value = value
         self.explanation = explanation
@@ -148,15 +152,15 @@ class Filter:
         self.select_deselect_all = select_deselect_all
 
 class Panel:
-    def __init__ (self, value:str, sliders:List[Slider] = None, filters:List[Filter] = None, select_deselect_buttons:bool = False, initial_visibility:str = "block"):
+    def __init__ (self, value:str, select_deselect_buttons:bool = False, initial_visibility:str = "block"):
         self.value = value
-        self.sliders = sliders if sliders is not None else []
-        self.filters = filters if filters is not None else []
+        # Sliders, Filters and token-search entries ({kind: "token", column, label,
+        # explanation}) in the order the panel shows them
+        self.widgets = []
         self.select_deselect_buttons = select_deselect_buttons
         self.initial_visibility = initial_visibility
         self.performance_block = None  # Optional special block rendered at the bottom of the panel
         self.device_model_block = None  # Optional custom device model filter block
-        self.token_search_block = []    # Optional token-search entries: [{column, label}, ...]
 
 # custom sort the values of columns in the data
 def custom_sort(values):
@@ -328,6 +332,13 @@ def get_performance_metrics_mapping():
     }
     return mapping
 
+def _token_widget(col, explanations):
+    return {'kind': 'token', 'column': col, 'label': col.split('_')[-1], 'explanation': explanations.get(col, None)}
+
+def widget_column(widget):
+    """The data column a sidebar widget filters."""
+    return widget['column'] if isinstance(widget, dict) else widget.value
+
 def generate_sidebar_panels(data, explanations):
     # Create a list for the panels on the side bar
     sidebar_panels = []
@@ -358,7 +369,7 @@ def generate_sidebar_panels(data, explanations):
 
           # token-search columns use a custom UI instead of checkboxes
           if col in TOKEN_SEARCH_COLUMNS:
-            new_panel.token_search_block.append({'column': col, 'label': col.split('_')[-1], 'explanation': explanations.get(col, None)})
+            new_panel.widgets.append(_token_widget(col, explanations))
             continue
           
           # for numerical columns, get min and max values and add Slider to the respective panel
@@ -380,7 +391,7 @@ def generate_sidebar_panels(data, explanations):
             new_slider.explanation = explanations.get(col, None)
 
             # add the slider to the respective panel
-            new_panel.sliders.append(new_slider)
+            new_panel.widgets.append(new_slider)
           else:
             # for categorical columns, get unique values
             unique_values = set()
@@ -437,7 +448,7 @@ def generate_sidebar_panels(data, explanations):
                 # combine the parts into a single explanation string
                 explanation = "\n".join(parts)
             new_filter.explanation = explanation
-            new_panel.filters.append(new_filter)
+            new_panel.widgets.append(new_filter)
         sidebar_panels.append(new_panel)
 
     # Add special performance metrics block (slider + type checkboxes + N/A) at the bottom of the Interaction panel
@@ -479,24 +490,22 @@ def generate_sidebar_panels(data, explanations):
     # Metadata panel should be at the end
     sidebar_panels.sort(key=lambda x: x.value == "Metadata")
 
-    # Add "Authors" and "Title" to the Metadata token-search block
-    # (both are excluded from normal sidebar processing but should be searchable via the token UI)
-    if TOKEN_SEARCH_COLUMNS:
-        for panel in sidebar_panels:
-            if panel.value == "Metadata":
-                existing_cols = {entry['column'] for entry in panel.token_search_block}
-                # Title and Abstract (FREE_TEXT_COLUMNS) have no suggestion list,
-                # so tokenSearch.mjs treats them as free text
-                for col in ["Authors", "Title", "Abstract"]:
-                    if col in TOKEN_SEARCH_COLUMNS and col not in existing_cols:
-                        panel.token_search_block.append({'column': col, 'label': col, 'explanation': explanations.get(col, None)})
-                # Sort into desired display order
-                desired_order = ["Keywords", "Main Author", "Authors", "Title", "Abstract"]
-                panel.token_search_block.sort(
-                    key=lambda x: desired_order.index(x['column'])
-                    if x['column'] in desired_order else len(desired_order)
-                )
-                break
+    # The Metadata panel shows its columns in the order of metadata-sidebar-categories.
+    # Columns without a regular filter (Title, Authors are excluded from the sidebar,
+    # Abstract is not part of `data`) still get a search box there if they are
+    # token-search columns. Title and Abstract (FREE_TEXT_COLUMNS) have no suggestion
+    # list, so tokenSearch.mjs treats them as free text.
+    for panel in sidebar_panels:
+        if panel.value == "Metadata":
+            existing_cols = {widget_column(w) for w in panel.widgets}
+            for col in METADATA_SIDEBAR_CATEGORIES:
+                if col in TOKEN_SEARCH_COLUMNS and col not in existing_cols:
+                    panel.widgets.append(_token_widget(col, explanations))
+            panel.widgets.sort(
+                key=lambda w: METADATA_SIDEBAR_CATEGORIES.index(widget_column(w))
+                if widget_column(w) in METADATA_SIDEBAR_CATEGORIES else len(METADATA_SIDEBAR_CATEGORIES)
+            )
+            break
 
     # Add custom device model filter block at the bottom of the Device panel
     if DEVICE_MODEL_COLUMN and DEVICE_MODEL_OPTIONS:

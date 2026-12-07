@@ -45,8 +45,9 @@ VENUE_FIELDS = ("series", "booktitle", "journal")
 # Tag for studies whose venue text matches no pattern in venues.yaml
 OTHER_VENUE = "Other"
 
-# All columns this module fills, in the order they are appended to data.csv
-DERIVED_COLUMNS = list(BIBTEX_COLUMNS.values()) + [VENUE_COLUMN]
+# All columns this module fills. They always come last in the data, in this
+# order, which the toggle menu, the table and the CSV downloads follow.
+DERIVED_COLUMNS = ["Title", "Authors", "Abstract", "Keywords", VENUE_COLUMN, "Pages", "Study Link"]
 
 # BibTeX accent commands -> Unicode combining marks, e.g. {\"o} -> ö
 _BIBTEX_ACCENTS = {
@@ -205,8 +206,8 @@ def load_bibtex_entries(bibtex_path):
 
 def apply_bibtex_metadata(df, bibtex_path, venues_path):
     """Overwrite the DERIVED_COLUMNS of ``df`` with the BibTeX values, keyed on
-    ID, adding missing columns at the end. IDs without a BibTeX entry keep
-    whatever the CSV held."""
+    ID, and move them to the end in DERIVED_COLUMNS order. IDs without a BibTeX
+    entry keep whatever the CSV held."""
     metadata = load_bibtex_metadata(bibtex_path, venues_path)
     if not metadata:
         return df
@@ -218,7 +219,10 @@ def apply_bibtex_metadata(df, bibtex_path, venues_path):
         df[column] = ids.map(
             lambda study_id: metadata.get(study_id, {}).get(column)
         ).fillna(df[column])
-    return df
+    # Callers may read only some columns (e.g. ID, Title, Abstract) — the
+    # missing derived ones were just added, so all of them are present here
+    others = [c for c in df.columns if c not in DERIVED_COLUMNS]
+    return df[others + DERIVED_COLUMNS]
 
 
 def paths_from_config(config_path=CONFIG_PATH):
@@ -237,8 +241,9 @@ def sync_data_csv(config_path=CONFIG_PATH):
     """Copy the BibTeX-derived columns into data.csv in place.
 
     Everything is read as text and written back with the file's own line
-    endings, so only cells whose BibTeX value differs change. Returns the
-    number of changed cells.
+    endings, so only cells whose BibTeX value differs change, and the derived
+    columns are moved to the end in DERIVED_COLUMNS order. Returns the number of
+    changed cells and whether the column order changed.
     """
     database_path, bibtex_path, venues_path = paths_from_config(config_path)
     with open(database_path, encoding='utf-8', newline='') as f:
@@ -252,10 +257,12 @@ def sync_data_csv(config_path=CONFIG_PATH):
         else int((after[col] != '').sum())
         for col in DERIVED_COLUMNS
     )
+    reordered = list(after.columns) != list(before.columns)
     after.to_csv(database_path, index=False, lineterminator=newline)
-    return changed
+    return changed, reordered
 
 
 if __name__ == "__main__":
-    changed_cells = sync_data_csv(sys.argv[1] if len(sys.argv) > 1 else CONFIG_PATH)
-    print(f"data.csv synced with the BibTeX file: {changed_cells} cell(s) changed")
+    changed_cells, reordered = sync_data_csv(sys.argv[1] if len(sys.argv) > 1 else CONFIG_PATH)
+    print(f"data.csv synced with the BibTeX file: {changed_cells} cell(s) changed"
+          + (", columns reordered" if reordered else ""))

@@ -319,7 +319,9 @@
         <div
           class="filters {{ 'hidden-filters' if panel.initial_visibility == 'none' }}"
         >
-          {# First create the Sliders #} {% for slider in panel.sliders %}
+          {# Sliders, checkbox filters and search boxes in the panel's order (see
+          generate_sidebar_panels) #} {% for widget in panel.widgets %} {% if
+          widget.kind == 'slider' %} {% set slider = widget %}
           <div class="filter-group" data-col="{{ slider.value }}">
             <strong>{{ slider.value.split('_')[-1] }}</strong>
             {% if slider.explanation is not none %}
@@ -344,8 +346,7 @@
               ></div>
             </div>
           </div>
-          {% endfor %} {# Create the normal filters here #} {% for category in
-          panel.filters %}
+          {% elif widget.kind == 'filter' %} {% set category = widget %}
           <div
             class="filter-group mt-2 category"
             data-col="{{ category.value }}"
@@ -418,7 +419,53 @@
               {% endfor %}
             </div>
           </div>
-          {% endfor %} {# Performance metrics block – rendered last, no
+          {% elif widget.kind == 'token' %} {% set ts = widget %}
+          <div
+            class="filter-group mt-2 token-search-group"
+            data-col="{{ ts.column }}"
+          >
+            <div
+              class="d-flex justify-content-between align-items-center gap-2 mb-1"
+            >
+              <div class="d-flex align-items-center gap-1">
+                <strong>{{ ts.label }}</strong>
+                {% if ts.explanation %}
+                <img
+                  src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
+                  alt="Question Mark Icon within a circle"
+                  class="question-circle"
+                  data-bs-toggle="tooltip"
+                  title="{{ ts.explanation }}"
+                />
+                {% endif %}
+              </div>
+              <div class="d-flex gap-1">
+                <button
+                  type="button"
+                  class="select-button token-deselect-all"
+                  data-col="{{ ts.column }}"
+                >
+                  Clear Selection
+                </button>
+              </div>
+            </div>
+            <div class="token-search-input-wrapper">
+              <input
+                type="text"
+                class="token-search-input form-control form-control-sm"
+                placeholder="Search {{ ts.label }}..."
+                data-col="{{ ts.column }}"
+                autocomplete="off"
+              />
+              <div class="token-suggestions" data-col="{{ ts.column }}"></div>
+            </div>
+            <div
+              class="token-selected-container"
+              data-col="{{ ts.column }}"
+            ></div>
+          </div>
+          {% endif %} {% endfor %}
+          {# Performance metrics block – rendered last, no
           sub-headings for type checkboxes #} {% if panel.performance_block and
           panel.performance_block.slider %}
           <div class="filter-group mt-2" id="performance-metrics-block">
@@ -532,53 +579,7 @@
               {% endfor %}
             </div>
           </div>
-          {% endif %} {# Token-search blocks (Main Author, Keywords, Authors,
-          etc.) #} {% for ts in panel.token_search_block %}
-          <div
-            class="filter-group mt-2 token-search-group"
-            data-col="{{ ts.column }}"
-          >
-            <div
-              class="d-flex justify-content-between align-items-center gap-2 mb-1"
-            >
-              <div class="d-flex align-items-center gap-1">
-                <strong>{{ ts.label }}</strong>
-                {% if ts.explanation %}
-                <img
-                  src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-                  alt="Question Mark Icon within a circle"
-                  class="question-circle"
-                  data-bs-toggle="tooltip"
-                  title="{{ ts.explanation }}"
-                />
-                {% endif %}
-              </div>
-              <div class="d-flex gap-1">
-                <button
-                  type="button"
-                  class="select-button token-deselect-all"
-                  data-col="{{ ts.column }}"
-                >
-                  Clear Selection
-                </button>
-              </div>
-            </div>
-            <div class="token-search-input-wrapper">
-              <input
-                type="text"
-                class="token-search-input form-control form-control-sm"
-                placeholder="Search {{ ts.label }}..."
-                data-col="{{ ts.column }}"
-                autocomplete="off"
-              />
-              <div class="token-suggestions" data-col="{{ ts.column }}"></div>
-            </div>
-            <div
-              class="token-selected-container"
-              data-col="{{ ts.column }}"
-            ></div>
-          </div>
-          {% endfor %}
+          {% endif %}
         </div>
       </div>
       {% endfor %}

@@ -13,7 +13,8 @@ excluded-sidebar-categories: ["ID", "Abstract", "Study Link", "Title", "Authors"
 device-model-column: "Device_PANEL_Device Model"
 device-model-options: ["OpenEarable", "eSense", "AirPods", "Samsung", "Sony", "Bose", "Other", "N/A"]
 
-metadata-sidebar-categories: ["Main Author", "Keywords", "Pages", "Venue"]
+# Columns of the Metadata panel, in the order the panel shows them
+metadata-sidebar-categories: ["Title", "Main Author", "Authors", "Abstract", "Keywords", "Venue", "Pages"]
 slider-categories: ["Year", "Interaction_PANEL_Number of Selected Gestures", "Pages"]
 
 # Listing a column here automatically excludes it from the normal sidebar and marks it as parenthical.
