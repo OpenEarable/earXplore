@@ -16,7 +16,7 @@ import {
   GESTURE_COUNT_COL,
   GESTURE_BUCKET_ORDER,
   getGestureBucket,
-  downloadBibtex,
+  initDownloadButtons,
   makeTableSortable,
 } from "./dataUtility.mjs";
 
@@ -522,38 +522,5 @@ $(document).ready(function () {
     });
   });
 
-  // CSV download helper (mirrors tableView.mjs logic)
-  function downloadCsv(rows, filename) {
-    const escapeField = (v) => `"${String(v).replace(/"/g, '""')}"`;
-    const header = Object.keys(rows[0]).map((c) => escapeField(c.split("_").pop())).join(",") + "\n";
-    const body = rows.map((row) => Object.values(row).map(escapeField).join(",")).join("\n");
-    const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.style.visibility = "hidden";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }
-
-  $("#downloadFilteredCsv").on("click", function () {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    downloadCsv(filterData(filters), "filtered_data.csv");
-  });
-
-  $("#downloadFullCsv").on("click", function () {
-    downloadCsv(data, "full_data.csv");
-  });
-
-  $("#downloadFilteredBibtex").on("click", function () {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    downloadBibtex(filterData(filters));
-  });
-
-  $("#downloadFullBibtex").on("click", function () {
-    downloadBibtex();
-  });
+  initDownloadButtons();
 });

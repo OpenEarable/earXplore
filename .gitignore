@@ -5,7 +5,6 @@ datasets/Dimensions_260429.csv
 datasets/Dimensions_261207.csv
 datasets/usage_logs
 datasets/interconnections/high_confidence_citations.xlsx
-datasets/usage_logs
 .venv
 .env
 __pycache__

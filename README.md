@@ -332,8 +332,6 @@ python bibtex_metadata.py
 python git_actions_scripts/update_similarity_matrices_and_author_connections.py
 ```
 
-The script `update_similarity_matrices.py` does the same without rebuilding the co-author matrix.
-
 ### Initial computation or full rebuild
 
 The notebooks in `computation_notebooks/` compute the derived files from scratch. They predate the BibTeX-only metadata and read `data.csv` directly; when re-running them, load the data with `bibtex_metadata.load_study_data()` instead, so that Title, Authors, Abstract and Keywords are present:

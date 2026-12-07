@@ -92,7 +92,7 @@ const _dmKeywords = Array.isArray(_dmOptions)
   ? _dmOptions.filter(o => o !== "Other" && o !== "N/A")
   : [];
 
-// Other-threshold columns and their rare values (values appearing < 2 times in the dataset)
+// Other-threshold columns and their rare values (values of at most two studies)
 // These are passed from the server as body data attributes.
 const _otCols = (() => {
   const raw = $("body").attr("data-other-threshold-columns");
@@ -188,16 +188,14 @@ function escapeHtml(value) {
 }
 
 /**
- * An object mapping specific string labels to their corresponding numeric order or priority.
- * Used for sorting or categorizing qualitative values in a standardized way.
- *
- * Keys represent qualitative descriptors (e.g., 'Yes', 'No', 'Low', etc.).
- * Values are integers indicating the order or priority for each descriptor.
+ * Sort position of qualitative values (e.g. 'Yes' < 'Partly' < 'No', 'Other'
+ * before 'N/A'); unlisted values get 0 and sort alphabetically. Comes from
+ * SPECIAL_ORDERS in app.py, so the charts and legends match the sidebar.
  *
  * @constant
  * @type {Object.<string, number>}
  */
-const specialOrders = {'Yes': 1, 'Partly': 2, 'No': 3, 'Low': 1, 'Medium': 2, 'High': 3, 'Semantic': 1, 'Coarse': 2, 'Fine': 3, 'N/A': 4, 'Yes (Performance Loss)': 2, 'Visual Attention': 2};
+const specialOrders = $("body").data("special-orders") || {};
 
 const defaultColors = ['#d1615d', '#5778a4', '#6a9f58', '#e49444', '#85b6b2', '#e7ca60', '#a87c9f', '#f1a2a9', '#967662', '#b8b0ac'];
 const brighterColors = defaultColors.map(color => d3.color(color).brighter(0.7).hex());
@@ -232,16 +230,6 @@ function updateFilters(filters) {
 }
 
 /**
- * Processes a search query over the titles and returns the matching studies.
- * @param {string} query - The search query entered by the user.
- * @returns {Array} An array of matching studies.
- */
-function processQuery(query) {
-  const results = titles.filter(entry => entry["Title"].includes(query));
-  return results;
-}
-
-/**
  * Converts all occurrences of the "€" character in the given HTML ID to spaces.
  *
  * @param {string} htmlID - The HTML ID string to convert.
@@ -249,14 +237,6 @@ function processQuery(query) {
  */
 function convertToID(htmlID) {
   return htmlID.replaceAll("€", " ");
-}
-
-function getCategory(htmlID) {
-  return convertToID(htmlID).split("--")[1];
-}
-
-function getValue(htmlID) {
-  return convertToID(htmlID).split("--")[0];
 }
 
 /*
@@ -580,7 +560,7 @@ function getDeviceModelLabels(rawCellValue) {
 
 /**
  * Maps a raw comma-separated cell value for an "other-threshold" column to display labels.
- * Values that appear fewer than 2 times in the dataset are mapped to "Other".
+ * Values of at most two studies are mapped to "Other".
  *
  * @param {string} category - The column name (must be in _otCols).
  * @param {string} rawCellValue - The raw cell value from the data.
@@ -838,6 +818,44 @@ function showStudyModal(studyID) {
 }
 
 /**
+ * Download rows as a CSV file. The header uses the short column names (the part
+ * after the last underscore) and is written even when there are no rows.
+ *
+ * @param {Array<Object>} rows Data rows to export.
+ * @param {string} filename Name of the downloaded file.
+ */
+function downloadCsv(rows, filename) {
+  // Quote every field, so values containing commas, quotes or newlines survive
+  const escapeField = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const header = Object.keys(data[0]).map((column) => escapeField(column.split("_").pop())).join(",");
+  const body = rows.map((row) => Object.values(row).map(escapeField).join(","));
+  const blob = new Blob([[header, ...body].join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  // A temporary link starts the download
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.visibility = "hidden";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Wire the download buttons of filter.html (selection or full dataset, as .csv
+ * or .bib). Called by the views that show them, the Tabular and Graphical View.
+ */
+function initDownloadButtons() {
+  const selection = () => filterData(JSON.parse(window.sessionStorage.getItem("filters")));
+  $("#downloadFilteredCsv").on("click", () => downloadCsv(selection(), "filtered_data.csv"));
+  $("#downloadFullCsv").on("click", () => downloadCsv(data, "full_data.csv"));
+  $("#downloadFilteredBibtex").on("click", () => downloadBibtex(selection()));
+  $("#downloadFullBibtex").on("click", () => downloadBibtex());
+}
+
+/**
  * Download the BibTeX entries for the given rows, or the whole collection when
  * called without arguments.
  *
@@ -935,4 +953,4 @@ function makeTableSortable($table) {
   });
 }
 
-export  {data, colorPalette, downloadBibtex, makeTableSortable, defaultColor, updateFilters, convertToID, getCategory, getValue, filterData, getActiveFilters, getDataEntry, showStudyModal, createColorScale, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, processQuery, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, getDeviceModelLabels, _otCols, _otRareValues, getOtherGroupedLabels, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};
+export  {data, initDownloadButtons, makeTableSortable, updateFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};

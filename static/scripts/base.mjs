@@ -1,4 +1,4 @@
-import { convertToID, updateFilters, _dmCol, _dmOptions, _otCols, _otRareValues, _tokenSearchCols } from "./dataUtility.mjs";
+import { convertToID, updateFilters, _otCols, _otRareValues, _tokenSearchCols } from "./dataUtility.mjs";
 import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js";
 import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.es.mjs";
 
@@ -67,28 +67,6 @@ $(document).ready(function () {
         ? $(element).prop("checked", true)
         : $(element).prop("checked", false);
     });
-
-    // Remove stale device model entries: exact device names stored by a previous
-    // version of the filter (when Device Model was a regular checklist).  Any
-    // session-storage entry whose category matches the device model column but
-    // whose value is not one of the configured keyword options is stale and must
-    // be removed, otherwise those values act as accidental substring matches.
-    if (_dmCol && _dmOptions.length > 0) {
-      const before = valueFilters.length;
-      valueFilters = valueFilters.filter(entry => {
-        const sep = entry.indexOf("--");
-        if (sep === -1) return true;
-        const entryCategory = entry.slice(sep + 2);
-        if (entryCategory !== _dmCol) return true;          // not device model → keep
-        const entryValue = entry.slice(0, sep);
-        return _dmOptions.includes(entryValue);             // only keep known options
-      });
-      if (valueFilters.length !== before) {
-        console.log("[earXplore] Removed", before - valueFilters.length, "stale device model entries from sessionStorage.");
-        filters.valueFilters = valueFilters;
-        updateFilters(filters);
-      }
-    }
 
     // Clean up stale rare-value filter entries for other-threshold columns.
     // If a user's session still contains a filter for a value that has now been

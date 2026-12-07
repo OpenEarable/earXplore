@@ -670,7 +670,6 @@ function _showCodeModal() {
 }
 
 // ── Public API ─────────────────────────────────────────────────────────────────
-export function isRecording() { return _recording; }
 
 export function startRecording(code) {
   if (_recording) return;

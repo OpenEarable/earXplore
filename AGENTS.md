@@ -26,7 +26,7 @@ There is no build step, no database server and no test suite. The data lives in 
 | `static/scripts/{tableView,barChart,similarity,timeline}.mjs` | One module per view; `d3DrawingUtility.mjs` holds shared D3 drawing code. |
 | `static/scripts/{filter,tokenSearch,studyLogger}.mjs`, `add_study.js` | Column toggles, search-box filters, opt-in usage logger for the user study (its button is commented out in `base.html`; uncomment to re-enable), contribution form. |
 | `static/scripts/nouislider.js` | Vendored third-party library. Do not edit. |
-| `git_actions_scripts/update_similarity_matrices*.py` | Recompute the Database and Abstract Similarity (and the co-author matrix); run by the GitHub Action. |
+| `git_actions_scripts/update_similarity_matrices_and_author_connections.py` | Recomputes the Database and Abstract Similarity and the co-author matrix; run by the GitHub Action. |
 | `.github/workflows/update-matrices.yml` | Runs on merged PRs into `master`: BibTeX check, update script, commit. |
 | `computation_notebooks/` | Initial computation of the matrices and the analyses behind the paper's figures. Not part of the app. |
 | `similarity_human_matching/` | Separate small Flask app used for the paper's human validation of the similarity metrics. Its `ratings_*.json` and `pair_assignments.json` are research data: do not modify them. |
@@ -73,7 +73,8 @@ Do not hand-edit these files. The GitHub Action regenerates and commits them aft
 ## Code conventions
 
 - **Configuration before code.** Most filter behaviour is driven by `configs/earXplore_interaction.yaml`. `load_data()` reads it on every request and fills module-level globals in `app.py`; the defaults at the top of `app.py` are placeholders, not settings. A few things are still hard-coded in `app.py`: `get_performance_metrics_mapping`, the slider cap of 25 for *Number of Selected Gestures*, `FREE_TEXT_COLUMNS` (Title and Abstract are substring searches), `COLOURABLE_METADATA_CATEGORIES`, the panel order of the submission e-mail and the column exclusions of the Add Study form.
-- **Passing new data to the browser:** add it to `_build_common_kwargs` in `app.py`, add a `data-*` attribute on `<body>` in `templates/base.html`, and read it in `dataUtility.mjs`.
+- **Passing new data to the browser:** add it to `_build_common_kwargs` in `app.py`, add a `data-*` attribute on `<body>` in `templates/base.html`, and read it in `dataUtility.mjs`. The sort order of qualitative values (`SPECIAL_ORDERS` in `app.py`) reaches the charts and legends this way, so change it only there.
+- **Paths:** `bibtex_metadata.paths_from_config()` resolves the data, BibTeX and venue paths from the config; `bibtex_metadata.load_study_data()` loads `data.csv` with the BibTeX columns. Use these rather than hard-coded paths, so every route works on its own.
 - **Filter state** lives in `sessionStorage["filters"]` as `{valueFilters, rangeFilters, exclusiveFilters, tokenFilters, categoryFilters}`. Checkbox ids are `<value>--<column>` with spaces encoded as `€` (`convertToID` decodes them).
 - **Frontend dependencies** (jQuery, Bootstrap, D3 v7, marked, DOMPurify) load from CDNs in the templates; there is no package manager or bundler.
 - **Security:** escape data-derived strings with `escapeHtml` before inserting them as HTML; render chatbot markdown only through `DOMPurify`. Forms are CSRF-protected and use the hidden `website` field as a honeypot; `/api/chat` is CSRF-exempt but rate-limited (20 per day per IP). The single-study export only puts citation keys matching `[\w.-]+` into the download file name.

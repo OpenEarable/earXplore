@@ -1,5 +1,3 @@
-const categories = JSON.parse($(".container").data("categories").replaceAll(/'/g, '"').replaceAll(/True/g, '"True"'));
-
 $(document).ready(function() {
   // Handle clicking on the "Report Mistake" card
   $("#reportMistakeBtn").click(function() {

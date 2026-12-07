@@ -29,7 +29,7 @@ select-deselect-all-categories: ["Location", "Input Body Part", "Sensing_PANEL_S
   "Study_PANEL_Evaluation of Device-Related Conditions",
   "Study_PANEL_Evaluation of Environment-Related Conditions"]
 exclusive-filtering-categories: ["Sensing_PANEL_Sensors"]
-select-deselect-all-panels: ["Interaction", "Implementation", "Applications", "Motivations", "Device"]
+select-deselect-all-panels: ["Interaction", "Applications", "Motivations", "Device"]
 
 # Columns whose values use "base value (details)" format — only the base part is used for filtering.
 # Performance columns are added here automatically; only list additional columns below.

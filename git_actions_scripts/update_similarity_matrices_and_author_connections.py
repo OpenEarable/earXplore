@@ -8,7 +8,6 @@ import ast
 from google import genai
 from google.genai import types
 
-import time
 from sklearn.metrics.pairwise import cosine_similarity
 
 

@@ -58,10 +58,10 @@ DEVICE_MODEL_COLUMN = ""
 # Fixed answer options for device model filter
 DEVICE_MODEL_OPTIONS = []
 
-# Columns for which rare values (count < 2) should be grouped into "Other" in sidebar/charts/colors
+# Columns whose rare values (at most two studies) are grouped into "Other" in sidebar/charts/colors
 OTHER_THRESHOLD_COLUMNS = []
 
-# Computed at startup: { column: [list of rare values] }
+# Computed by load_data(): { column: [list of rare values] }
 OTHER_THRESHOLD_RARE_VALUES = {}
 
 # Columns that use token-search UI instead of checkboxes (opt-in filter: empty = show all)
@@ -70,21 +70,12 @@ TOKEN_SEARCH_COLUMNS = []
 # Token-search columns searched by keyword (substring) instead of by picking whole values
 FREE_TEXT_COLUMNS = {"Title", "Abstract"}
 
-# Computed at startup: { column: sorted list of unique individual options }
+# Computed by load_data(): { column: sorted list of unique individual options }
 TOKEN_SEARCH_OPTIONS = {}
 
 # Metadata columns that may still colour/sort the nodes in the Similarity and
 # Timeline Views (the other metadata columns have too many distinct values)
 COLOURABLE_METADATA_CATEGORIES = [VENUE_COLUMN]
-
-# Absolute path to the CSV database file — set by load_data() from the YAML config
-DATABASE_PATH = os.path.join(os.path.dirname(__file__), "datasets/data.csv")
-
-# Absolute paths to the BibTeX file and the venue tags — set by load_data() from
-# the YAML config. The BibTeX file is the source of truth for the columns in
-# bibtex_metadata.DERIVED_COLUMNS; every other column comes from the CSV database.
-BIBTEX_PATH = os.path.join(os.path.dirname(__file__), "datasets/bibtexs.bib")
-VENUES_PATH = os.path.join(os.path.dirname(__file__), "configs/venues.yaml")
 
 app = Flask(__name__)
 
@@ -105,6 +96,10 @@ print(f"TLS enabled: {os.getenv('MAIL_USE_TLS', 'True').lower() == 'true'}")
 print(f"Default sender: {os.getenv('MAIL_DEFAULT_SENDER')}")
 
 app.config['SECRET_KEY'] = os.getenv("SECRET_KEY", os.urandom(24).hex())
+if not os.getenv("SECRET_KEY"):
+    # Every worker process then makes up its own key, and a form rendered by one
+    # worker fails the CSRF check when another one receives it
+    print("Warning: SECRET_KEY is not set; set it in .env when running more than one worker")
 mail = Mail(app)
 csrf = CSRFProtect(app)
 
@@ -163,28 +158,28 @@ class Panel:
         self.performance_block = None  # Optional special block rendered at the bottom of the panel
         self.device_model_block = None  # Optional custom device model filter block
 
-# custom sort the values of columns in the data
+# Order of qualitative values in the sidebar, the Add Study form, the charts and the
+# colour legends (the browser gets it as data-special-orders); unlisted values come
+# first, alphabetically
+SPECIAL_ORDERS = {'Yes': 1, 'Partly': 2, 'No': 3, 'Low': 1, 'Medium': 2, 'High': 3,
+                  'Semantic': 1, 'Coarse': 2, 'Fine': 3, 'N/A': 4, 'Yes (Performance Loss)': 2, 'Visual Attention': 2,
+                  'Other': 3.5}  # "Other" (e.g. the Venue catch-all) goes last, just before N/A
+
 def custom_sort(values):
-    special_orders = {'Yes': 1, 'Partly': 2, 'No': 3, 'Low': 1, 'Medium': 2, 'High': 3, 
-                     'Semantic': 1, 'Coarse': 2, 'Fine': 3, 'N/A': 4, 'Yes (Performance Loss)': 2, 'Visual Attention': 2,
-                     'Other': 3.5}  # "Other" (e.g. the Venue catch-all) goes last, just before N/A
-    sorted_values = sorted(values, key=lambda x: (special_orders.get(x, 0), 
-                                               str(x).lower() if isinstance(x, str) else str(x)))
-    return sorted_values
+    return sorted(values, key=lambda x: (SPECIAL_ORDERS.get(x, 0), str(x).lower()))
 
 def filter_categories(data):
     # Filter out categories that should not be filtered for
     return [category for category in data[0].keys() if category not in EXCLUDED_SIDEBAR_CATEGORIES]
 
-def load_bibtex_entries():
-    """``{ID: raw entry text}`` from the configured BibTeX file, for the export."""
-    return bibtex_metadata.load_bibtex_entries(BIBTEX_PATH)
-
-def apply_bibtex_metadata(df):
-    """Overwrite the BibTeX-derived columns of ``df`` (see bibtex_metadata.py)."""
-    return bibtex_metadata.apply_bibtex_metadata(df, BIBTEX_PATH, VENUES_PATH)
-
 def load_data(config_path):
+    """Read the config into the module globals and load the study data.
+
+    Returns ``(data, explanations, abstracts, titles)``, or an error message.
+    ``data`` holds one dict per study without its abstract; ``abstracts`` and
+    ``titles`` are ``[{ID, Abstract}]`` and ``[{ID, Title}]`` for the free-text
+    search and the study modal.
+    """
     try:
         with open(config_path, 'r') as f:
             config = yaml.safe_load(f)
@@ -193,14 +188,8 @@ def load_data(config_path):
     except yaml.YAMLError as e:
         return f"Error parsing configuration file {config_path}: {e}"
     
-    database_path = config.get("database-path", "data.csv")
     explanations_path = config.get("explanations-path", "explanations.csv")
-    bibtex_path = config.get("bibtex-path", "datasets/bibtexs.bib")
-    venues_path = config.get("venues-path", "configs/venues.yaml")
-    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS, DATABASE_PATH, BIBTEX_PATH, VENUES_PATH
-    DATABASE_PATH = os.path.join(os.path.dirname(__file__), database_path)
-    BIBTEX_PATH = os.path.join(os.path.dirname(__file__), bibtex_path)
-    VENUES_PATH = os.path.join(os.path.dirname(__file__), venues_path)
+    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS
     EXCLUDED_SIDEBAR_CATEGORIES = config.get("excluded-sidebar-categories", [])
     METADATA_SIDEBAR_CATEGORIES = config.get("metadata-sidebar-categories", [])
     SLIDER_CATEGORIES = config.get("slider-categories", [])
@@ -224,30 +213,27 @@ def load_data(config_path):
     OTHER_THRESHOLD_COLUMNS = config.get("other-threshold-columns", [])
     TOKEN_SEARCH_COLUMNS = config.get("token-search-columns", [])
 
-    # Load data from CSV file into data variable
     try:
-        csv_path = os.path.join(os.path.dirname(__file__), database_path)
-        df = pd.read_csv(csv_path)
-        df = apply_bibtex_metadata(df)  # Keywords/Authors/Study Link/Title/Abstract/Pages/Venue
+        # data.csv plus the BibTeX columns (Title, Authors, Abstract, Keywords, Venue,
+        # Pages, Study Link), with the paths from the config
+        df = bibtex_metadata.load_study_data(config_path)
         # Studies in chronological order; IDs are permanent, so later additions get
         # higher IDs regardless of their year
         df = df.sort_values(['Year', 'ID'], kind='stable')
         df = df.fillna('N/A')  # Replace actual NaN values
         df = df.replace('nan', 'N/A')  # Replace string 'nan' values
-        data = df.to_dict(orient="records")
+        abstracts = df[["ID", "Abstract"]].to_dict(orient="records")
+        titles = df[["ID", "Title"]].to_dict(orient="records")
+        # The abstracts are too long to send with every row, and are looked up by ID
+        data = df.drop(columns="Abstract").to_dict(orient="records")
     except FileNotFoundError:
         return "data.csv file not found"
     except pd.errors.EmptyDataError:
         return "data.csv file is empty"
     except Exception as e:
         return f"Error loading data.csv: {e}"
-    
-    # delete the 'Abstract' column from the data
-    for data_entry in data:
-        if 'Abstract' in data_entry:
-            del data_entry['Abstract']
 
-    # Compute rare values for other-threshold columns (values appearing fewer than 2 times)
+    # Compute rare values for other-threshold columns (values appearing at most twice)
     OTHER_THRESHOLD_RARE_VALUES = {}
     for col in OTHER_THRESHOLD_COLUMNS:
         counts = {}
@@ -296,31 +282,7 @@ def load_data(config_path):
     except Exception as e:
         return f"Error loading explanations.csv: {e}"
 
-    return data, explanations
-
-def load_abstracts_and_titles():
-    """Load abstracts and titles (from the BibTeX) for the study IDs in data.csv.
-
-    Returns:
-        (abstracts, titles, None) on success, where abstracts and titles are
-        lists of dicts with keys ``"ID"`` and ``"Abstract"``/``"Title"``
-        respectively.
-        (None, None, error_string) on failure.
-    """
-    try:
-        csv_path = DATABASE_PATH
-        df = pd.read_csv(csv_path, usecols=["ID"])
-        df = apply_bibtex_metadata(df)
-        df = df.fillna('N/A').replace('nan', 'N/A')
-        abstracts = df[["ID", "Abstract"]].to_dict(orient="records")
-        titles = df[["ID", "Title"]].to_dict(orient="records")
-        return abstracts, titles, None
-    except FileNotFoundError:
-        return None, None, "data.csv file not found"
-    except pd.errors.EmptyDataError:
-        return None, None, "data.csv file is empty"
-    except Exception as e:
-        return None, None, f"Error loading data.csv: {e}"
+    return data, explanations, abstracts, titles
 
 def get_performance_metrics_mapping():
     """
@@ -530,27 +492,27 @@ def generate_sidebar_panels(data, explanations):
 
     return sidebar_panels
 
+def load_similarity_matrix(relative_path):
+    """``(study_ids, matrix)`` of a square similarity matrix CSV.
+
+    The rows are put in the order of the columns, so the Similarity View can look
+    up both by the position in ``study_ids``; missing values become 'N/A'.
+    """
+    df = pd.read_csv(os.path.join(os.path.dirname(__file__), relative_path), index_col=0)
+    df.index = df.index.astype(str)
+    df.columns = df.columns.astype(str)
+    df = df.reindex(index=df.columns).fillna('N/A')
+    return df.columns.tolist(), df.values.tolist()
+
 def load_similarity_data():
     try:
-        # Read the similarity matrix with the first column as index
-        csv_path_as = os.path.join(os.path.dirname(__file__), "datasets/abstract_similarity/normalized_abstract_similarity.csv")
-        abstract_similarity_df = pd.read_csv(csv_path_as, index_col=0)
-        abstract_similarity_df = abstract_similarity_df.fillna('N/A')  # Replace actual NaN values
-        abstract_similarity_df = abstract_similarity_df.replace('nan', 'N/A')  # Replace string 'nan' values
-        csv_path_ds = os.path.join(os.path.dirname(__file__), "datasets/database_similarity/normalized_database_similarity.csv")
-        database_similarity_df = pd.read_csv(csv_path_ds, index_col=0)
-        database_similarity_df = database_similarity_df.fillna('N/A')  # Replace actual NaN values
-        database_similarity_df = database_similarity_df.replace('nan', 'N/A')  # Replace string 'nan' values
-
-        # Prepare data structure that preserves row/column information
+        abstract_ids, abstract_matrix = load_similarity_matrix("datasets/abstract_similarity/normalized_abstract_similarity.csv")
+        database_ids, database_matrix = load_similarity_matrix("datasets/database_similarity/normalized_database_similarity.csv")
         similarity_data = {
-            'abstract_study_ids': abstract_similarity_df.columns.tolist(),
-            'abstract_index_ids': abstract_similarity_df.index.tolist(),
-            'abstract_matrix': abstract_similarity_df.values.tolist(),
-
-            'database_study_ids': database_similarity_df.columns.tolist(),
-            'database_index_ids': database_similarity_df.index.tolist(),
-            'database_matrix': database_similarity_df.values.tolist(),
+            'abstract_study_ids': abstract_ids,
+            'abstract_matrix': abstract_matrix,
+            'database_study_ids': database_ids,
+            'database_matrix': database_matrix,
         }
     except FileNotFoundError:
         return "similarity.csv file not found"
@@ -615,22 +577,19 @@ def load_citation_data(all_data_ids=None):
 
 
 def _load_view_data():
-    """Load, validate, and pre-process all data needed by the four main views.
+    """Load everything the four main views share.
 
     Returns:
-        ``((data, explanations, sidebar_panels), None)`` on success.
+        ``(template_kwargs, None)`` on success (see _build_common_kwargs).
         ``(None, (response, status_code))`` on failure — routes can do
         ``if err: return err`` to short-circuit immediately.
     """
     result = load_data(config_path=CONFIG_PATH)
     if isinstance(result, str):
         return None, (render_template("error.html", error=result), 500)
-    data, explanations = result
-    if not isinstance(data, list):
-        return None, (render_template("error.html", error=data), 500)
-    if not isinstance(explanations, dict):
-        return None, (render_template("error.html", error=explanations), 500)
-    return (data, explanations, generate_sidebar_panels(data, explanations)), None
+    data, explanations, abstracts, titles = result
+    sidebar_panels = generate_sidebar_panels(data, explanations)
+    return _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles), None
 
 
 def _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles):
@@ -657,6 +616,7 @@ def _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles):
         other_threshold_rare_values=json.dumps(OTHER_THRESHOLD_RARE_VALUES),
         token_search_columns=json.dumps(TOKEN_SEARCH_COLUMNS),
         token_search_options=json.dumps(TOKEN_SEARCH_OPTIONS),
+        special_orders=json.dumps(SPECIAL_ORDERS),
     )
 
 
@@ -671,17 +631,16 @@ def _colour_excluded_categories():
 @app.get("/export_bibtex")
 def export_bibtex():
     """Download BibTeX for the studies named in the ``ids`` query parameter
-    (comma-separated), or for the whole collection when it is absent.
-
-    BIBTEX_PATH is set by load_data(), which every view calling this route has
-    already run.
+    (comma-separated), or for the whole collection when it is absent. An empty
+    ``ids`` (no study selected) gives an empty file, not the whole collection.
     """
-    entries = load_bibtex_entries()
+    _, bibtex_path, _ = bibtex_metadata.paths_from_config(CONFIG_PATH)
+    entries = bibtex_metadata.load_bibtex_entries(bibtex_path)
     if not entries:
         return render_template("error.html", error="BibTeX file not found"), 500
 
-    requested = request.args.get("ids", "").strip()
-    if requested:
+    requested = request.args.get("ids")
+    if requested is not None:
         wanted = {part.strip() for part in requested.split(",")}
         # Iterate over entries, not over wanted, so the export keeps the file's
         # ID order and ignores unknown or duplicated IDs
@@ -700,7 +659,7 @@ def export_bibtex():
         filename = "full_data.bib"
 
     return Response(
-        "\n\n".join(selected) + "\n",
+        "\n\n".join(selected) + "\n" if selected else "",
         mimetype="application/x-bibtex",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
@@ -708,14 +667,9 @@ def export_bibtex():
 
 @app.get("/")
 def home():
-    view_data, err = _load_view_data()
+    view_kwargs, err = _load_view_data()
     if err:
         return err
-    data, explanations, sidebar_panels = view_data
-
-    abstracts, titles, load_err = load_abstracts_and_titles()
-    if load_err:
-        return render_template("error.html", error=load_err), 500
 
     # Map allowlisted success codes to user-visible messages
     _success_codes = {
@@ -728,36 +682,22 @@ def home():
         "table-view.html",
         current_view="tableView",
         success_message=success_message,
-        **_build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles),
+        **view_kwargs,
     )
 
 @app.get("/bar-chart")
 def bar_chart():
-    view_data, err = _load_view_data()
+    view_kwargs, err = _load_view_data()
     if err:
         return err
-    data, explanations, sidebar_panels = view_data
 
-    abstracts, titles, load_err = load_abstracts_and_titles()
-    if load_err:
-        return render_template("error.html", error=load_err), 500
-
-    return render_template(
-        "bar-chart.html",
-        current_view="chartView",
-        **_build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles),
-    )
+    return render_template("bar-chart.html", current_view="chartView", **view_kwargs)
 
 @app.get("/similarity")
 def similarity():
-    view_data, err = _load_view_data()
+    view_kwargs, err = _load_view_data()
     if err:
         return err
-    data, explanations, sidebar_panels = view_data
-
-    abstracts, titles, load_err = load_abstracts_and_titles()
-    if load_err:
-        return render_template("error.html", error=load_err), 500
 
     similarity_data = load_similarity_data()
     if not isinstance(similarity_data, dict):
@@ -770,21 +710,16 @@ def similarity():
         current_view="similarityView",
         similarity_data=json.dumps(similarity_data),
         excluded_categories=json.dumps(excluded_categories),
-        **_build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles),
+        **view_kwargs,
     )
 
 @app.get("/timeline")
 def timeline():
-    view_data, err = _load_view_data()
+    view_kwargs, err = _load_view_data()
     if err:
         return err
-    data, explanations, sidebar_panels = view_data
 
-    abstracts, titles, load_err = load_abstracts_and_titles()
-    if load_err:
-        return render_template("error.html", error=load_err), 500
-
-    all_data_ids = [str(entry['ID']) for entry in data]
+    all_data_ids = [str(entry['ID']) for entry in view_kwargs['data']]
     citation_matrix, coauthor_matrix = load_citation_data(all_data_ids)
     excluded_categories = _colour_excluded_categories()
 
@@ -794,7 +729,7 @@ def timeline():
         citation_matrix=json.dumps(citation_matrix),
         coauthor_matrix=json.dumps(coauthor_matrix),
         excluded_categories=json.dumps(excluded_categories),
-        **_build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles),
+        **view_kwargs,
     )
 
 @app.get('/add_study')
@@ -807,9 +742,9 @@ def add_study():
         # (empty string / empty list), causing wrong field types in the rendered form.
         load_data(CONFIG_PATH)
 
-        # Load the data
-        csv_path = os.path.join(os.path.dirname(__file__), "datasets/data.csv")
-        df = pd.read_csv(csv_path)
+        # The annotated columns only: the BibTeX ones come from the study's entry
+        database_path, _, _ = bibtex_metadata.paths_from_config(CONFIG_PATH)
+        df = pd.read_csv(database_path)
         
         # Extract categories and their options for the form
         form_categories = {}
@@ -835,10 +770,6 @@ def add_study():
             panel_options = {}
             
             for col in columns:
-                # Skip certain columns that shouldn't be in the form
-                if col in ['ID', 'Main Author', 'Abstract', 'Study Link', 'Title', 'Authors']:
-                    continue
-                
                 # Get the display name (remove panel prefix if exists)
                 if '_PANEL_' in col:
                     display_name = col.split('_PANEL_')[1]
@@ -982,8 +913,8 @@ def submit_study():
             panels[panel].append(key)
         
         # Define a consistent order for panels - match your desired display order
-        panel_order = ["General", "Interaction", "Device", "Implementation", 
-                      "Sensing", "Applications", "Study", "Motivations", "Submission Info"]
+        panel_order = ["General", "Interaction", "Device", "Sensing", "Applications",
+                       "Study", "Motivations", "Submission Info"]
         
         # Add each panel's fields in a consistent order
         for panel in panel_order:
