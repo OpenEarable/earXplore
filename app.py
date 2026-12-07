@@ -3,6 +3,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_mailman import Mail, EmailMessage
 from flask_wtf.csrf import CSRFProtect
+from collections import Counter
 from typing import List
 from dotenv import load_dotenv
 import pandas as pd
@@ -262,15 +263,21 @@ def load_data(config_path):
         # type any keyword and dataUtility.mjs matches it anywhere in the text
         if col in FREE_TEXT_COLUMNS:
             continue
-        options = set()
+        counts = Counter()
         for row in data:
             raw = row.get(col, 'N/A')
             if raw and str(raw) != 'N/A':
                 for part in str(raw).split(','):
                     part = part.strip()
                     if part and part != 'N/A':
-                        options.add(part)
-        TOKEN_SEARCH_OPTIONS[col] = sorted(options, key=lambda x: x.lower())
+                        counts[part] += 1
+        # Matching ignores case (dataUtility.mjs), so spellings that differ only in
+        # case ("Acoustic Sensing", "acoustic sensing") become one option, shown in
+        # the most frequent spelling (ties: the capitalised one)
+        options = {}
+        for part in sorted(counts, key=lambda p: (counts[p], p[:1].isupper()), reverse=True):
+            options.setdefault(part.lower(), part)
+        TOKEN_SEARCH_OPTIONS[col] = sorted(options.values(), key=lambda x: x.lower())
 
     # Load explanations from CSV file into explanations variable
     try:

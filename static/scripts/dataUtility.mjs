@@ -429,8 +429,9 @@ function filterData(filters) {
       }
       const raw = dataItem[col];
       if (raw === undefined || raw === null) return false;
-      const cellValues = raw.toString().split(",").map(s => s.trim());
-      if (!tokens.some(token => cellValues.includes(token))) return false;
+      // Case-insensitive: the BibTeX keywords mix "Acoustic Sensing" and "acoustic sensing"
+      const cellValues = raw.toString().split(",").map(s => s.trim().toLowerCase());
+      if (!tokens.some(token => cellValues.includes(token.toLowerCase()))) return false;
     }
 
     // Additionally check the performance metrics slider when it is present in rangeFilters

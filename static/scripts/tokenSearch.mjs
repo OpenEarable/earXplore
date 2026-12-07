@@ -63,10 +63,13 @@ function setTokens(col, tokens) {
   updateFilters(filters);
 }
 
+// Tokens match case-insensitively (see filterData), so they are compared that way too
+const sameToken = (a, b) => a.toLowerCase() === b.toLowerCase();
+
 /** Persist a new token for col (deduplicates). Returns true if the list changed. */
 function addToken(col, token) {
   const current = getTokens(col);
-  if (current.includes(token)) return false;
+  if (current.some((t) => sameToken(t, token))) return false;
   setTokens(col, [...current, token]);
   return true;
 }
@@ -74,7 +77,7 @@ function addToken(col, token) {
 /** Remove a token from col. Returns true if the list changed. */
 function removeToken(col, token) {
   const current = getTokens(col);
-  const updated = current.filter((t) => t !== token);
+  const updated = current.filter((t) => !sameToken(t, token));
   if (updated.length === current.length) return false;
   setTokens(col, updated);
   return true;
@@ -128,15 +131,15 @@ function renderSuggestions(col, matches) {
     container.hide();
     return;
   }
-  const selected = new Set(getTokens(col));
+  const selected = new Set(getTokens(col).map((t) => t.toLowerCase()));
   matches.forEach((match) => {
     const item = $(`<div class="token-suggestion-item"></div>`);
     item.text(match);
-    if (selected.has(match)) item.addClass("token-suggestion-selected");
+    if (selected.has(match.toLowerCase())) item.addClass("token-suggestion-selected");
     item.on("mousedown", (e) => {
       e.preventDefault(); // keep input focused
       const inputEl = getGroupEl(col).find(".token-search-input");
-      if (selected.has(match)) {
+      if (selected.has(match.toLowerCase())) {
         // toggle off
         removeToken(col, match);
         renderTokenBadges(col);
