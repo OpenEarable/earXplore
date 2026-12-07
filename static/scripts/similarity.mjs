@@ -798,9 +798,8 @@ $(document).ready(function () {
     drawGraph(similarityThreshold); // Redraw the graph when an exclusive filter is applied
   });
 
-  // An info icon in the network pop-up closes it and opens the study
+  // An info icon in the network pop-up opens the study on top of it
   $("#connectionsContainer").on("click", ".info-circle", function () {
-    $("#connectionsModal").modal("hide");
     showStudyModal($(this).data("id"));
   });
 
@@ -810,14 +809,9 @@ $(document).ready(function () {
     });
   });
 
+  // Closing the network forgets its study, so the next redraw does not reopen it.
+  // Study details opened on top of it have closed by then (base.mjs clears it too)
   $("#connectionsModal").on("hidden.bs.modal", function () {
-    // An info-circle in this modal hides it and immediately opens the study
-    // modal, which takes ownership of modalID so that "Find Similar Studies"
-    // can read it. This handler fires after that fade finishes, so clearing
-    // unconditionally would wipe the id the study modal just stored. The study
-    // modal does its own cleanup when it closes (see base.mjs).
-    if (!$("#study-info-modal").hasClass("show")) {
-      window.sessionStorage.removeItem("modalID");
-    }
+    window.sessionStorage.removeItem("modalID");
   });
 });

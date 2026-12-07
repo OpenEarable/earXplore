@@ -464,7 +464,7 @@ $(document).ready(function () {
     createBarCharts();
   });
 
-  // Use Event Delegation to handle clicks on the info-circle images
+  // An info icon in the studies pop-up opens the study on top of it
   $("#rowDetailsContainerBarCharts").on("click", ".info-circle", function (e) {
     const id = e.target.getAttribute("data-id");
     showStudyModal(id);

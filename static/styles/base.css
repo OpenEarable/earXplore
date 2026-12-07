@@ -786,6 +786,17 @@ a:visited {
   opacity: 1;
 }
 
+/* The study details open on top of the pop-ups with study tables; closing them
+   returns to the pop-up. Bootstrap gives every modal and backdrop the same
+   z-index, so the study details and a second backdrop are lifted above the first */
+#study-info-modal {
+  z-index: 1065;
+}
+
+.modal-backdrop ~ .modal-backdrop {
+  z-index: 1060;
+}
+
 /* Study tables in the pop-ups of the Graphical, Similarity and Timeline Views (studyTableHTML) */
 .study-table th,
 .study-table td {

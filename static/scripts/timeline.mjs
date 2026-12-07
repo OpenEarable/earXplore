@@ -124,7 +124,9 @@ $(document).ready(function () {
               header: "Connection Type",
               cell: (entry, index) => {
                 const types = targetIDs[orderedIDs[index]];
-                return `<td data-sort-value="${types.length}">${types.map(formatConnectionType).join(", ")}</td>`;
+                // Sorts by the number of connection types first, then alphabetically
+                const sortValue = `${types.length}|${types.map((type) => CONNECTION_TYPES[type].label).join(", ")}`;
+                return `<td data-sort-value="${sortValue}">${types.map(formatConnectionType).join(", ")}</td>`;
               },
             },
           }
@@ -145,15 +147,16 @@ $(document).ready(function () {
     $("#timelineConnectionsModal").modal("show");
   }
   
-  function formatConnectionType(value) {
-    switch (value) {
-      case "Cites":
-        return "<span class='text-primary'>Cites</span>";
-      case "Cited By":
-        return "<span class='text-success'>Cited By</span>";
-      default:
-        return "<span class='text-secondary'>Shared Authors</span>";
-    }
+  // How each connection type is shown in the connections pop-up
+  const CONNECTION_TYPES = {
+    Cites: { label: "Cites", className: "text-primary" },
+    "Cited By": { label: "Cited By", className: "text-success" },
+    Coauthor: { label: "Shared Authors", className: "text-secondary" },
+  };
+
+  function formatConnectionType(type) {
+    const { label, className } = CONNECTION_TYPES[type];
+    return `<span class='${className}'>${label}</span>`;
   }
   
   /*
@@ -588,12 +591,8 @@ $(document).ready(function () {
     });
   });
 
-  // Handle clicks on the info circles in the connections modal
+  // An info icon in the connections pop-up opens the study on top of it
   $("#timelineConnectionsContainer").on("click", ".info-circle", function () {
-    const id = $(this).data("id");
-
-    // Close the network modal if it's open
-    $("#timelineConnectionsModal").modal("hide");
-    showStudyModal(id);
+    showStudyModal($(this).data("id"));
   });
 });

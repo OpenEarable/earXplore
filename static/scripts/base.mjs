@@ -570,12 +570,13 @@ $(document).ready(function () {
   // programmatically with .modal("show"), so focus stays on whatever was
   // clicked inside it and ends up inside an aria-hidden subtree — which the
   // browser reports as an aria-hidden/focus conflict. Remember what had focus
-  // before the modal opened, move focus out before it hides, and hand it back
-  // afterwards so keyboard users return to where they were.
-  let focusBeforeModal = null;
+  // before each modal opened, move focus out before it hides, and hand it back
+  // afterwards so keyboard users return to where they were. A stack, because
+  // the study details can open on top of another pop-up (see base.css).
+  const focusBeforeModal = [];
 
   document.addEventListener("show.bs.modal", function () {
-    focusBeforeModal = document.activeElement;
+    focusBeforeModal.push(document.activeElement);
   });
 
   document.addEventListener("hide.bs.modal", function (event) {
@@ -585,14 +586,16 @@ $(document).ready(function () {
   });
 
   document.addEventListener("hidden.bs.modal", function () {
-    // A modal can hand straight over to another one (the connections modal
-    // opens study details), so only restore focus once nothing is left open.
-    // Elements re-rendered or removed while the modal was open are skipped.
-    const stillOpen = document.querySelector(".modal.show");
-    if (!stillOpen && focusBeforeModal?.isConnected) {
-      focusBeforeModal.focus();
+    // Bootstrap marks the page as having no open modal whenever one closes,
+    // even if the study details closed on top of another pop-up that is still open
+    if (document.querySelector(".modal.show")) {
+      document.body.classList.add("modal-open");
     }
-    focusBeforeModal = null;
+    // Elements re-rendered or removed while the modal was open are skipped
+    const previous = focusBeforeModal.pop();
+    if (previous?.isConnected) {
+      previous.focus();
+    }
   });
 
   $("#chatbot-btn").on("click", function () {
