@@ -1,4 +1,4 @@
-import { updateFilters } from "./dataUtility.mjs";
+import { updateFilters, getFilters } from "./dataUtility.mjs";
 
 // Options for each token-search column, loaded from body data attribute set by the server.
 // Format: { "Main Author": ["Alice", "Bob", ...], "Keywords": [...], "Authors": [...] }
@@ -52,12 +52,12 @@ function getMatches(col, query) {
 // ── sessionStorage helpers ────────────────────────────────────────────────────
 
 function getTokens(col) {
-  const filters = JSON.parse(window.sessionStorage.getItem("filters")) || {};
+  const filters = getFilters();
   return (filters.tokenFilters || {})[col] || [];
 }
 
 function setTokens(col, tokens) {
-  const filters = JSON.parse(window.sessionStorage.getItem("filters")) || {};
+  const filters = getFilters();
   if (!filters.tokenFilters) filters.tokenFilters = {};
   filters.tokenFilters[col] = tokens;
   updateFilters(filters);

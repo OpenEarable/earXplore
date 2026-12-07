@@ -1,42 +1,23 @@
-import { updateFilters } from "./dataUtility.mjs";
+import { updateFilters, getFilters } from "./dataUtility.mjs";
 
 $(document).ready(function () {
   // Load the start categories from the backend
   const startCategories = $("#toggle-menu-container").data("start-categories");
   
-  let filters = JSON.parse(window.sessionStorage.getItem("filters"));
-  let categoryFilters = (filters && filters.categoryFilters) || null;
-  if (!categoryFilters) {
-    categoryFilters = startCategories;
-    if (!filters) {
-      filters = {};
-    }
-    filters.categoryFilters = categoryFilters;
-  
-    $(".column-filter").each((index, element) => {
-      const id = $(element).attr("id");
-      categoryFilters.includes(id)
-        ? $(element).prop("checked", true)
-        : $(element).prop("checked", false);
-    });
+  // The stored columns, or the start columns on the first visit
+  const filters = getFilters();
+  if (!filters.categoryFilters) {
+    filters.categoryFilters = startCategories;
     updateFilters(filters);
-  } else {
-    // If there are category filters in session storage, set the respective checkboxes to checked
-    $(".column-filter").each((index, element) => {
-      const id = $(element).attr("id");
-      categoryFilters.includes(id)
-        ? $(element).prop("checked", true)
-        : $(element).prop("checked", false);
-    });
   }
+  const categoryFilters = filters.categoryFilters;
+  $(".column-filter").each((index, element) => {
+    $(element).prop("checked", categoryFilters.includes($(element).attr("id")));
+  });
   // When a checkbox is clicked, update the filters in local storage and the current view
   $(".column-filter").on("change", function () {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    
-    // Return early if filters haven't been initialized yet
-    if (!filters || !filters.categoryFilters) {
-      return;
-    }
+    const filters = getFilters();
+    if (!filters.categoryFilters) return;
 
     const id = $(this).attr("id");
 
@@ -50,13 +31,8 @@ $(document).ready(function () {
 
   // Add selecting functionality to the "Select All" button
   $("#toggleSelectAllColumns").on("click", function () {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    
-    // Return early if filters haven't been initialized yet
-    if (!filters) {
-      return;
-    }
-    
+    const filters = getFilters();
+
     const checkboxes = ["INFO"]; // Start with INFO to ensure it is always selected
 
     // Select all checkboxes and store their IDs in an array
@@ -79,13 +55,8 @@ $(document).ready(function () {
       element.checked = false;
     });
 
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    
-    // Return early if filters haven't been initialized yet
-    if (!filters) {
-      return;
-    }
-    
+    const filters = getFilters();
+
     filters.categoryFilters = ["INFO"]; // Always keep INFO selected
     updateFilters(filters);
 
@@ -94,13 +65,8 @@ $(document).ready(function () {
   });
 
   $("#reset-filters-button").on("click", function () {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    
-    // Return early if filters haven't been initialized yet
-    if (!filters) {
-      return;
-    }
-    
+    const filters = getFilters();
+
     filters.categoryFilters = startCategories; // Reset to the initial categories
     updateFilters(filters);
 

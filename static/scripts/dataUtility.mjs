@@ -229,6 +229,46 @@ function updateFilters(filters) {
   window.sessionStorage.setItem("filters", JSON.stringify(filters));
 }
 
+// Expected type of each part of the filter state
+const FILTER_STATE_SHAPE = {
+  valueFilters: "array",
+  exclusiveFilters: "array",
+  categoryFilters: "array",
+  rangeFilters: "object",
+  tokenFilters: "object",
+};
+
+/**
+ * Reads the filter state from sessionStorage. Use this instead of reading the
+ * storage directly.
+ *
+ * Returns {} when there is no state or it cannot be parsed, and leaves out any
+ * part of the wrong type, so a corrupt entry cannot stop the page. A missing
+ * part means "first visit": base.mjs and filter.mjs then fill in the defaults
+ * (all checkboxes checked, full slider ranges, the start columns), which is why
+ * this function does not fill in empty values itself.
+ *
+ * @returns {Object} {valueFilters, rangeFilters, exclusiveFilters, tokenFilters, categoryFilters}, each optional.
+ */
+function getFilters() {
+  let filters;
+  try {
+    filters = JSON.parse(window.sessionStorage.getItem("filters"));
+  } catch {
+    return {};
+  }
+  if (!filters || typeof filters !== "object" || Array.isArray(filters)) return {};
+  for (const [key, type] of Object.entries(FILTER_STATE_SHAPE)) {
+    if (!(key in filters)) continue;
+    const value = filters[key];
+    const ok = type === "array"
+      ? Array.isArray(value)
+      : value !== null && typeof value === "object" && !Array.isArray(value);
+    if (!ok) delete filters[key];
+  }
+  return filters;
+}
+
 /**
  * Converts all occurrences of the "€" character in the given HTML ID to spaces.
  *
@@ -848,7 +888,7 @@ function downloadCsv(rows, filename) {
  * or .bib). Called by the views that show them, the Tabular and Graphical View.
  */
 function initDownloadButtons() {
-  const selection = () => filterData(JSON.parse(window.sessionStorage.getItem("filters")));
+  const selection = () => filterData(getFilters());
   $("#downloadFilteredCsv").on("click", () => downloadCsv(selection(), "filtered_data.csv"));
   $("#downloadFullCsv").on("click", () => downloadCsv(data, "full_data.csv"));
   $("#downloadFilteredBibtex").on("click", () => downloadBibtex(selection()));
@@ -953,4 +993,4 @@ function makeTableSortable($table) {
   });
 }
 
-export  {data, initDownloadButtons, makeTableSortable, defaultColor, getDeviceModelLabels, getOtherGroupedLabels, updateFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};
+export  {data, initDownloadButtons, makeTableSortable, defaultColor, getDeviceModelLabels, getOtherGroupedLabels, updateFilters, getFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};

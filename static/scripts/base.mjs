@@ -1,4 +1,4 @@
-import { convertToID, updateFilters, _otCols, _otRareValues, _tokenSearchCols } from "./dataUtility.mjs";
+import { convertToID, updateFilters, getFilters, _otCols, _otRareValues, _tokenSearchCols } from "./dataUtility.mjs";
 import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js";
 import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.es.mjs";
 
@@ -30,12 +30,14 @@ $(document).ready(function () {
   * categoryFilters: [category1, category2, ...]} <--- will not be set here, but will be set in the respective scripts
   */
 
-  // Load the current value filters from the session storage
-  let filters = JSON.parse(window.sessionStorage.getItem("filters")) || null;
-  if (!filters) {
-    // If there isnt a filter object in session storage, create a new one
-    filters = {};
-    updateFilters(filters);
+  // Load the current filters from the session storage ({} on the first visit)
+  let filters = getFilters();
+
+  // Store a moved slider's range
+  function saveRange(category, values) {
+    const current = getFilters();
+    current.rangeFilters = { ...current.rangeFilters, [category]: values };
+    updateFilters(current);
   }
 
   let valueFilters = filters.valueFilters || null;
@@ -122,11 +124,7 @@ $(document).ready(function () {
 
       noUiSlider
         .create(this, getSliderConfig([min, max], min, max, unboundedMax))
-        .on("change", function (values, handle) {
-        const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
-          if (!filters.rangeFilters) filters.rangeFilters = {};          filters.rangeFilters[category] = values;
-          updateFilters(filters);
-        });
+        .on("change", (values) => saveRange(category, values));
 
       // Store the initial values in session storag
       rangeFilters[category] = slider.noUiSlider.get();
@@ -145,11 +143,7 @@ $(document).ready(function () {
       // Recreate the slider with the stored configuartion
       noUiSlider
         .create(slider[0], getSliderConfig(values, min, max, unboundedMax))
-        .on("change", function (values, handle) {
-        const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
-          if (!filters.rangeFilters) filters.rangeFilters = {};          filters.rangeFilters[category] = values;
-          updateFilters(filters);
-        });
+        .on("change", (values) => saveRange(category, values));
     }
 
     // Also initialize any new sliders that are not yet in session storage
@@ -164,12 +158,7 @@ $(document).ready(function () {
 
       noUiSlider
         .create(this, getSliderConfig([min, max], min, max, unboundedMax))
-        .on("change", function (values, handle) {
-          const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
-          if (!filters.rangeFilters) filters.rangeFilters = {};
-          filters.rangeFilters[category] = values;
-          updateFilters(filters);
-        });
+        .on("change", (values) => saveRange(category, values));
 
       rangeFilters[category] = slider.noUiSlider.get();
     });
@@ -227,7 +216,7 @@ $(document).ready(function () {
     const naCheckbox = document.getElementById("Include\u20acN/A--Performance_NA_Include");
     if (!naCheckbox || !naCheckbox.checked) return; // already unchecked, nothing to do
     naCheckbox.checked = false;
-    const f = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
+    const f = getFilters();
     if (!f.valueFilters) return;
     const naId = "Include N/A--Performance_NA_Include";
     const idx = f.valueFilters.indexOf(naId);
@@ -241,7 +230,7 @@ $(document).ready(function () {
     const naCheckbox = document.getElementById("Include\u20acN/A--Performance_NA_Include");
     if (!naCheckbox || naCheckbox.checked) return; // already checked, nothing to do
     naCheckbox.checked = true;
-    const f = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
+    const f = getFilters();
     if (!f.valueFilters) return;
     const naId = "Include N/A--Performance_NA_Include";
     if (!f.valueFilters.includes(naId)) f.valueFilters.push(naId);
@@ -265,7 +254,7 @@ $(document).ready(function () {
   }
 
   function selectAll(checkboxSelection) {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
+    const filters = getFilters();
     if (!filters.rangeFilters) filters.rangeFilters = {};
     if (!filters.valueFilters) return;
 
@@ -309,7 +298,7 @@ $(document).ready(function () {
   }
 
   function deselectAll(checkboxSelection) {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
+    const filters = getFilters();
     if (!filters.rangeFilters) filters.rangeFilters = {};
     if (!filters.valueFilters) return;
 
@@ -459,7 +448,7 @@ $(document).ready(function () {
     $(".value-filter").on("change", function () {
       // Get the ID of the checkbox and convert it to a format suitable for storage
       const id = convertToID($(this).attr("id"));
-      const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
+      const filters = getFilters();
       if (!filters.rangeFilters) filters.rangeFilters = {};
       if (!filters.valueFilters) return;
 
@@ -471,17 +460,18 @@ $(document).ready(function () {
         filters.valueFilters.splice(filters.valueFilters.indexOf(id), 1);
       }
 
+      // Save first: autoUncheckPerformanceNA reads and writes the stored state itself
+      updateFilters(filters);
+
       // Auto-uncheck the N/A checkbox when metric/eval type selections change
       if (id.endsWith("--Performance_Metric_Type") || id.endsWith("--Performance_Evaluation_Type")) {
         autoUncheckPerformanceNA();
       }
-
-      updateFilters(filters);
     });
 
     $(".exclusive-filter").on("click", function () {
-      const filters = JSON.parse(window.sessionStorage.getItem("filters")) || { rangeFilters: {}, valueFilters: [], exclusiveFilters: [] };
-      if (!filters.rangeFilters) filters.rangeFilters = {};
+      const filters = getFilters();
+      if (!filters.exclusiveFilters) filters.exclusiveFilters = [];
       const category = $(this).data("col");
 
       if (filters.exclusiveFilters.includes(category)) {

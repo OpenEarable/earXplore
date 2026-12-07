@@ -7,6 +7,7 @@ import {
   performanceColumns,
   escapeHtml,
   makeTableSortable,
+  getFilters,
 } from "./dataUtility.mjs";
 import {
   createLegend,
@@ -283,7 +284,7 @@ $(document).ready(function () {
   
   // Gets the current similarity data based on the selected type and the selected filters so only active studies are included, returns an object with the study IDs and the similarity matrix like this: {studyIDs: [...], similarityMatrix: [[...]]}
   function getCurrentSimilarityData() {
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
+    const filters = getFilters();
     // Get the IDs of all data studies that are currently active based on the selected filters
     const activeDataIDs = filterData(filters).map((item) =>
       item["ID"].toString()

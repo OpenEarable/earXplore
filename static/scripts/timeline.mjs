@@ -7,6 +7,7 @@ import {
   performanceColumns,
   escapeHtml,
   makeTableSortable,
+  getFilters,
 } from "./dataUtility.mjs";
 import {
   createLegend,
@@ -235,7 +236,7 @@ $(document).ready(function () {
   function generateTimelineData() {
     // Get the currently active nodes based on the selected category and filters
     const activeNodes = filterData(
-      JSON.parse(window.sessionStorage.getItem("filters"))
+      getFilters()
     ).map((item) => item["ID"].toString());
   
     // Order the nodes by the selected category

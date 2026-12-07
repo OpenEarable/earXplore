@@ -18,6 +18,7 @@ import {
   getGestureBucket,
   initDownloadButtons,
   makeTableSortable,
+  getFilters,
 } from "./dataUtility.mjs";
 
 
@@ -50,7 +51,7 @@ $(document).ready(function () {
   // Function to create Modal HTML for a given category and label
   function createModalHTML(category, label) {
     const activeData = filterData(
-      JSON.parse(window.sessionStorage.getItem("filters"))
+      getFilters()
     );
     const fullCategory = getFullCategory(category);
     const isPerf = performanceColumns.has(fullCategory);
@@ -137,18 +138,18 @@ $(document).ready(function () {
     - ChartJS is used to create the bar charts, they suggest splitting the data creation and options creation into separate functions
   */
   
+  // The full names of the selected columns that get a chart (Main Author gets none)
+  function getActiveCategories(filters) {
+    return (filters.categoryFilters || [])
+      .map((cat) => getFullCategory(cat))
+      .filter((cat) => cat !== undefined && cat !== "Main Author");
+  }
+
   // Creates all bar charts based on the data passed by the server and the currently active filters (categories and value filters)
   function createBarCharts() {
     $("#chartsContainer").empty(); // Clear the charts container
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    const activeCategories = filters.categoryFilters
-      .map((cat) => getFullCategory(cat))
-      .filter((cat) => cat !== undefined);
-    // Remove "Main Author" category if it is in the active categories
-    const firstAuthorIndex = activeCategories.indexOf("Main Author");
-    if (firstAuthorIndex !== -1) {
-      activeCategories.splice(firstAuthorIndex, 1);
-    }
+    const filters = getFilters();
+    const activeCategories = getActiveCategories(filters);
   
     // Filter the data so that only the entries that match the active categories and value filters are included
     const activeData = filterData(filters);
@@ -435,15 +436,8 @@ $(document).ready(function () {
   
   function updateVisibility() {
     const maxBars = parseInt($("#maxBarsDropdown").val());
-    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
-    const activeCategories = filters.categoryFilters
-      .map((cat) => getFullCategory(cat))
-      .filter((cat) => cat !== undefined);
-    // Remove "Main Author" category if it is in the active categories
-    const firstAuthorIndex = activeCategories.indexOf("Main Author");
-    if (firstAuthorIndex !== -1) {
-      activeCategories.splice(firstAuthorIndex, 1);
-    }
+    const filters = getFilters();
+    const activeCategories = getActiveCategories(filters);
   
     // Reset the hidden charts message and list
     $("#hiddenChartsMessage").hide();
