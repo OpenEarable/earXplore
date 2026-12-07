@@ -494,8 +494,8 @@ def generate_sidebar_panels(data, explanations):
                 }
                 break
 
-    # Metadata panel should be at the end
-    sidebar_panels.sort(key=lambda x: x.value == "Metadata")
+    # Metadata panel comes first (the sort is stable, so the other panels keep their order)
+    sidebar_panels.sort(key=lambda x: x.value != "Metadata")
 
     # The Metadata panel shows its columns in the order of metadata-sidebar-categories.
     # Columns without a regular filter (Title, Authors are excluded from the sidebar,
