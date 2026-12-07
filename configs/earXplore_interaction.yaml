@@ -1,7 +1,7 @@
 database-path: datasets/data.csv
 explanations-path: datasets/explanations.csv
-# Source of truth for Keywords, Authors, Study Link, Title, Abstract, Pages and Venue.
-# `python bibtex_metadata.py` copies these values into the database CSV.
+# The only source of Title, Authors, Abstract, Keywords, Venue, Pages and Study Link,
+# joined to the database CSV by ID when it is loaded
 bibtex-path: datasets/bibtexs.bib
 # Patterns that derive the Venue tag from each BibTeX entry
 venues-path: configs/venues.yaml
@@ -15,11 +15,15 @@ device-model-options: ["OpenEarable", "eSense", "AirPods", "Samsung", "Sony", "B
 
 # Columns of the Metadata panel, in the order the panel shows them
 metadata-sidebar-categories: ["Year", "Title", "Main Author", "Authors", "Abstract", "Keywords", "Venue", "Pages"]
+# Metadata columns that may colour and sort the nodes in the Similarity and Timeline Views
+# (the others have too many distinct values)
+colourable-metadata-categories: ["Venue"]
 slider-categories: ["Year", "Interaction_PANEL_Number of Selected Gestures", "Pages"]
 # Sliders that end at a cap: their top position reads e.g. "25+" and includes every larger value
 slider-caps: {"Interaction_PANEL_Number of Selected Gestures": 25, "Pages": 25}
 
 # Listing a column here automatically excludes it from the normal sidebar and marks it as parenthical.
+# The combined filter reads metric and evaluation from the name: "<Metric> ... (<Evaluation>)".
 performance-metrics-columns:
   - "Interaction_PANEL_Accuracy of Interaction Detection (User-Dependent)"
   - "Interaction_PANEL_Accuracy of Interaction Detection (User-Independent)"

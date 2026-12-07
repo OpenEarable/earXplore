@@ -15,7 +15,7 @@ import re
 import yaml
 import requests
 import bibtex_metadata
-from bibtex_metadata import BIBTEX_ENTRY, VENUE_COLUMN
+from bibtex_metadata import BIBTEX_ENTRY
 mimetypes.add_type('application/javascript', '.mjs')
 
 # Categories that should not be filtered for
@@ -70,7 +70,8 @@ OTHER_THRESHOLD_RARE_VALUES = {}
 # Columns that use token-search UI instead of checkboxes (opt-in filter: empty = show all)
 TOKEN_SEARCH_COLUMNS = []
 
-# Token-search columns searched by keyword (substring) instead of by picking whole values
+# Token-search columns searched by keyword (substring) instead of by picking whole values.
+# Not a config key: the browser receives only the titles and abstracts as separate texts
 FREE_TEXT_COLUMNS = {"Title", "Abstract"}
 
 # Computed by load_data(): { column: sorted list of unique individual options }
@@ -78,7 +79,7 @@ TOKEN_SEARCH_OPTIONS = {}
 
 # Metadata columns that may still colour/sort the nodes in the Similarity and
 # Timeline Views (the other metadata columns have too many distinct values)
-COLOURABLE_METADATA_CATEGORIES = [VENUE_COLUMN]
+COLOURABLE_METADATA_CATEGORIES = []
 
 app = Flask(__name__)
 
@@ -225,7 +226,7 @@ def load_data(config_path):
         return f"Error parsing configuration file {config_path}: {e}"
     
     explanations_path = config.get("explanations-path", "explanations.csv")
-    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SLIDER_CAPS, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS
+    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SLIDER_CAPS, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS, COLOURABLE_METADATA_CATEGORIES
     EXCLUDED_SIDEBAR_CATEGORIES = config.get("excluded-sidebar-categories", [])
     METADATA_SIDEBAR_CATEGORIES = config.get("metadata-sidebar-categories", [])
     SLIDER_CATEGORIES = config.get("slider-categories", [])
@@ -249,6 +250,7 @@ def load_data(config_path):
     DEVICE_MODEL_OPTIONS = config.get("device-model-options", [])
     OTHER_THRESHOLD_COLUMNS = config.get("other-threshold-columns", [])
     TOKEN_SEARCH_COLUMNS = config.get("token-search-columns", [])
+    COLOURABLE_METADATA_CATEGORIES = config.get("colourable-metadata-categories", [])
 
     try:
         # data.csv plus the BibTeX columns (Title, Authors, Abstract, Keywords, Venue,
@@ -322,23 +324,18 @@ def load_data(config_path):
     return data, explanations, abstracts, titles
 
 def get_performance_metrics_mapping():
+    """``{metric: {evaluation: column}}`` for the combined performance filter, read from
+    the names of the performance-metrics-columns: the metric is the criterion's first
+    word and the evaluation the final parenthesis, e.g. 'Interaction_PANEL_Accuracy of
+    Interaction Detection (User-Dependent)' gives Accuracy / User-Dependent.
     """
-    Generate a mapping for performance metrics filtering.
-    Returns a dictionary that maps checkbox selections to actual data columns.
-    """
-    if not PERFORMANCE_METRICS_COLUMNS:
-        return {}
-    
-    mapping = {
-        "Accuracy": {
-            "User-Dependent": "Interaction_PANEL_Accuracy of Interaction Detection (User-Dependent)",
-            "User-Independent": "Interaction_PANEL_Accuracy of Interaction Detection (User-Independent)"
-        },
-        "F1-Score": {
-            "User-Dependent": "Interaction_PANEL_F1-Score of Interaction Detection (User-Dependent)",
-            "User-Independent": "Interaction_PANEL_F1-Score of Interaction Detection (User-Independent)"
-        }
-    }
+    mapping = {}
+    for col in PERFORMANCE_METRICS_COLUMNS:
+        match = re.fullmatch(r'(?:.*_PANEL_)?(\S+) .*\(([^()]+)\)', col)
+        if match:
+            mapping.setdefault(match.group(1), {})[match.group(2)] = col
+        else:
+            app.logger.warning(f"Performance column {col!r} does not read '<Metric> ... (<Evaluation>)'; left out of the filter")
     return mapping
 
 def _token_widget(col, explanations):
@@ -782,7 +779,10 @@ def add_study():
 
         # The annotated columns only: the BibTeX ones come from the study's entry
         database_path, _, _ = bibtex_metadata.paths_from_config(CONFIG_PATH)
-        df = pd.read_csv(database_path)
+        df = pd.read_csv(database_path, dtype=str, keep_default_na=False)
+
+        # Search-box columns, the device model and the performance metrics are typed in
+        text_field_cols = set(TOKEN_SEARCH_COLUMNS) | {DEVICE_MODEL_COLUMN} | set(PERFORMANCE_METRICS_COLUMNS)
         
         # Extract categories and their options for the form
         form_categories = {}
@@ -814,18 +814,17 @@ def add_study():
                 else:
                     display_name = col
                 
-                # Special handling for numeric fields
-                if col == 'Year' or col == 'Interaction_PANEL_Number of Selected Gestures':
+                # The slider columns are numbers
+                if col in SLIDER_CATEGORIES:
+                    numbers = pd.to_numeric(df[col], errors='coerce').dropna()
                     panel_options[col] = {
                         'type': 'numeric',
                         'name': display_name,
-                        'min': int(df[col].min()),
-                        'max': int(df[col].max())
+                        'min': int(numbers.min()),
+                        'max': int(numbers.max())
                     }
                     continue
 
-                # Fields that should always be free-text inputs (not checkboxes)
-                text_field_cols = {'Gesture', DEVICE_MODEL_COLUMN} | set(PERFORMANCE_METRICS_COLUMNS)
                 if col in text_field_cols:
                     panel_options[col] = {
                         'type': 'text',
@@ -836,9 +835,9 @@ def add_study():
                 
                 # Extract unique values from the column
                 unique_values = []
-                for cell in df[col].dropna():
-                    # Handle comma-separated values
-                    if isinstance(cell, str):
+                for cell in df[col]:
+                    # Handle comma-separated values; N/A is what an unanswered field means
+                    if cell.strip() not in ('', 'N/A'):
                         for value in cell.split(','):
                             clean_value = value.strip()
                             
@@ -893,12 +892,8 @@ def submit_study():
         # Process the form data to handle multiple selections
         processed_data = {}
         
-        # First, get all unique field names (without the array notation)
-        field_names = set()
-        for key in form_data.keys():
-            if key in ('csrf_token', 'website'):  # skip framework internals and honeypot
-                continue
-            field_names.add(key)
+        # Field names in the order of the form (skipping framework internals and the honeypot)
+        field_names = [key for key in dict.fromkeys(form_data.keys()) if key not in ('csrf_token', 'website')]
         
         # Then process each field, using getlist to capture multiple values if present
         for field in field_names:
@@ -949,9 +944,12 @@ def submit_study():
                 panels[panel] = []
             panels[panel].append(key)
         
-        # Define a consistent order for panels - match your desired display order
+        # Known panels in a fixed order; a panel added to data.csv later is listed after
+        # them instead of being dropped, and the submitter's details always come last
         panel_order = ["General", "Interaction", "Device", "Sensing", "Applications",
-                       "Study", "Motivations", "Submission Info"]
+                       "Study", "Motivations"]
+        panel_order += [p for p in panels if p not in panel_order and p != "Submission Info"]
+        panel_order.append("Submission Info")
         
         # Add each panel's fields in a consistent order
         for panel in panel_order:
