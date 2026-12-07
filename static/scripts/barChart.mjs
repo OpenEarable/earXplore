@@ -16,6 +16,8 @@ import {
   GESTURE_COUNT_COL,
   GESTURE_BUCKET_ORDER,
   getGestureBucket,
+  downloadBibtex,
+  makeTableSortable,
 } from "./dataUtility.mjs";
 
 
@@ -413,6 +415,7 @@ $(document).ready(function () {
           `Studies for ${category.split("_").pop()} filtered by "${label}"`
         );
         $("#rowDetailsContainerBarCharts").html(tableHTML);
+        makeTableSortable($("#rowDetailsContainerBarCharts table"));
         $("#table-modal").modal("show");
       },
     };
@@ -543,5 +546,14 @@ $(document).ready(function () {
 
   $("#downloadFullCsv").on("click", function () {
     downloadCsv(data, "full_data.csv");
+  });
+
+  $("#downloadFilteredBibtex").on("click", function () {
+    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
+    downloadBibtex(filterData(filters));
+  });
+
+  $("#downloadFullBibtex").on("click", function () {
+    downloadBibtex();
   });
 });

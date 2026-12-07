@@ -6,6 +6,7 @@ import {
   data,
   performanceColumns,
   escapeHtml,
+  makeTableSortable,
 } from "./dataUtility.mjs";
 import {
   createLegend,
@@ -175,7 +176,7 @@ $(document).ready(function () {
     const connectionsHTML = `
       <h5 class="mb-3">Study Network</h5>
       <div class="table-responsive">
-        <table class="table table-striped">
+        <table class="table table-striped network-table">
           ${colGroupHTML}
           <thead>
             <tr>
@@ -225,7 +226,10 @@ $(document).ready(function () {
     $("#connectionsContainer").html(sourceHTML);
     $("#connectionsContainer").append(connectionsHTML);
     $("#connectionsContainer").append(totalConnectionsHTML);
-  
+
+    // Make the network table sortable — not the single-row Selected Study table
+    makeTableSortable($("#connectionsContainer .network-table"));
+
     // Show the modal
     $("#connectionsModal").modal("show");
   }
@@ -921,6 +925,13 @@ $(document).ready(function () {
   });
 
   $("#connectionsModal").on("hidden.bs.modal", function () {
-    window.sessionStorage.removeItem("modalID");
+    // An info-circle in this modal hides it and immediately opens the study
+    // modal, which takes ownership of modalID so that "Find Similar Studies"
+    // can read it. This handler fires after that fade finishes, so clearing
+    // unconditionally would wipe the id the study modal just stored. The study
+    // modal does its own cleanup when it closes (see base.mjs).
+    if (!$("#study-info-modal").hasClass("show")) {
+      window.sessionStorage.removeItem("modalID");
+    }
   });
 });

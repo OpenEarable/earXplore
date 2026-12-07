@@ -120,6 +120,24 @@ const _tokenSearchCols = (() => {
   try { return new Set(JSON.parse(raw)); } catch (e) { return new Set(); }
 })();
 
+// Token-search columns with fixed names (e.g. Venue, see configs/venues.yaml):
+// { column: { name: [RegExp] } }. A cell matches a name when any of its patterns matches.
+const _tokenSearchPatterns = (() => {
+  const result = {};
+  let raw = {};
+  try { raw = JSON.parse($("body").attr("data-token-search-patterns") || "{}"); } catch (e) { return result; }
+  for (const [col, names] of Object.entries(raw)) {
+    result[col] = {};
+    for (const [name, patterns] of Object.entries(names || {})) {
+      result[col][name] = (patterns || []).flatMap(pattern => {
+        try { return [new RegExp(pattern, "i")]; }
+        catch (e) { console.warn(`[earXplore] Invalid ${col} pattern for "${name}":`, pattern); return []; }
+      });
+    }
+  }
+  return result;
+})();
+
 // Sliders with unbounded upper end: when the slider handle is at data-max, values above that
 // threshold are also included (e.g. "25+" gesture slider captures everything ≥25).
 const _unboundedMaxThresholds = (() => {
@@ -150,6 +168,14 @@ console.groupEnd();
  * @type {Array}
  */
 const abstracts = $("body").data("abstracts");
+
+// Abstract search is free text: a token matches when it appears anywhere in the
+// abstract, ignoring case and accents. Abstracts are not part of `data`, so look them up by ID.
+const FREE_TEXT_COL = "Abstract";
+const normalizeText = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const _normalizedAbstracts = new Map(
+  (abstracts || []).map(elem => [elem["ID"], normalizeText(String(elem["Abstract"] || ""))])
+);
 
 /**
  * The titles for the studies passed from the backend.
@@ -322,6 +348,11 @@ function filterData(filters) {
       if (filters.rangeFilters && Object.keys(filters.rangeFilters).includes(category)) {
         const lo = parseFloat(filterValues[0]);
         const hi = parseFloat(filterValues[1]);
+        // Missing values (e.g. no page count) only show while the slider spans its full range
+        if (typeof dataItem[category] !== "number") {
+          const sliderEl = $(`.range-slider[data-col="${category}"]`);
+          return lo <= parseFloat(sliderEl.data("min")) && hi >= parseFloat(sliderEl.data("max"));
+        }
         const threshold = _unboundedMaxThresholds[category];
         // When the slider is at its max on an unbounded-max slider, include all values above too
         const upperOk = (threshold !== undefined && hi >= threshold)
@@ -406,6 +437,17 @@ function filterData(filters) {
     const tokenFilters = filters.tokenFilters || {};
     for (const [col, tokens] of Object.entries(tokenFilters)) {
       if (!tokens || tokens.length === 0) continue;
+      if (col === FREE_TEXT_COL) {
+        const text = _normalizedAbstracts.get(dataItem["ID"]) || "";
+        if (!tokens.some(token => text.includes(normalizeText(token)))) return false;
+        continue;
+      }
+      const patterns = _tokenSearchPatterns[col];
+      if (patterns) {
+        const cell = String(dataItem[col] ?? "");
+        if (!tokens.some(token => (patterns[token] || []).some(re => re.test(cell)))) return false;
+        continue;
+      }
       const raw = dataItem[col];
       if (raw === undefined || raw === null) return false;
       const cellValues = raw.toString().split(",").map(s => s.trim());
@@ -804,8 +846,113 @@ function showStudyModal(studyID) {
   // Add link to the study in the modal body
   $("#study-link").attr("href", entry["Study Link"]);
 
+  // Point the BibTeX button at this one study — the response is served as an
+  // attachment, so the link downloads instead of navigating
+  $("#study-bibtex-link").attr(
+    "href",
+    `/export_bibtex?ids=${encodeURIComponent(studyID)}`
+  );
+
   // Show the modal
   $(`#study-info-modal`).modal("show");
 }
 
-export  {data, colorPalette, defaultColor, updateFilters, convertToID, getCategory, getValue, filterData, getActiveFilters, getDataEntry, showStudyModal, createColorScale, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, processQuery, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, getDeviceModelLabels, _otCols, _otRareValues, getOtherGroupedLabels, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};
+/**
+ * Download the BibTeX entries for the given rows, or the whole collection when
+ * called without arguments.
+ *
+ * The .bib file lives on the server, so this only hands it the IDs — unlike the
+ * CSV export, which the browser can assemble from the data it already has. The
+ * response carries Content-Disposition: attachment, so setting location starts
+ * the download without navigating away.
+ *
+ * @param {Array<Object>} [rows] Data rows to export; omit for the full dataset.
+ */
+function downloadBibtex(rows) {
+  const query = rows
+    ? `?ids=${encodeURIComponent(rows.map((row) => row["ID"]).join(","))}`
+    : "";
+  window.location.href = `/export_bibtex${query}`;
+}
+
+/**
+ * Makes an already-rendered table's headers click-to-sort, by reordering the
+ * table's existing <tr> nodes.
+ *
+ * Appending a node that is already in the document *moves* it, so the rows are
+ * never rebuilt: anything living on a cell survives a sort untouched — the
+ * info-circle images, their data-id, the network-information class that closes
+ * the connections modal, and the delegated click handlers bound further up on
+ * the container.
+ *
+ * Headers with no text (the info-icon and alignment columns) are skipped, and a
+ * table with fewer than two body rows is left alone — that covers the
+ * single-row "Selected Study" tables and the "No connected studies" message.
+ *
+ * Sort state lives in this closure, so it resets whenever a modal re-renders
+ * its table. Sorting is applied per column rather than per comparison, which
+ * keeps the comparator a total order; the sort is stable, so ties keep the
+ * order the table was rendered in (sorting the similarity table by Location
+ * leaves each location's studies in similarity order).
+ *
+ * A <td> can carry data-sort-value to sort by something other than its text.
+ * Mirrors the comparison in showTableData() in tableView.mjs.
+ *
+ * @param {jQuery} $table The rendered <table> to make sortable.
+ */
+function makeTableSortable($table) {
+  const $tbody = $table.children("tbody");
+  if ($tbody.children("tr").length < 2) return;
+
+  const $headers = $table.find("thead th");
+  let sortIndex = null;
+  let order = 1;
+
+  $headers.each(function (index) {
+    if (!$(this).text().trim()) return; // info-icon and alignment columns
+    $(this)
+      .addClass("sortable")
+      .attr("data-sort-col", index)
+      .append(`<span class="sort-arrows">▲▼</span>`);
+  });
+
+  // Bound on the table, not on the container: every modal open injects a fresh
+  // table, so the old node and this handler are discarded together. Binding on
+  // the (persistent) container would stack a handler per open instead.
+  $table.on("click", "thead th.sortable", function () {
+    const index = Number($(this).attr("data-sort-col"));
+    order = sortIndex === index ? -order : 1;
+    sortIndex = index;
+
+    // Read each row's key once, before sorting, rather than inside the comparator
+    const keyedRows = $tbody
+      .children("tr")
+      .get()
+      .map((row) => {
+        const $cell = $(row).children().eq(index);
+        const override = $cell.attr("data-sort-value");
+        return {
+          row,
+          key: (override !== undefined ? override : $cell.text()).trim(),
+        };
+      });
+
+    // Decide numeric vs text once per column, so a column mixing numbers with
+    // "N/A" cannot produce inconsistent comparisons
+    const isNumeric = keyedRows.every((r) => r.key !== "" && !isNaN(r.key));
+    keyedRows.sort((a, b) =>
+      isNumeric
+        ? (a.key - b.key) * order
+        : a.key.localeCompare(b.key) * order
+    );
+    $tbody.append(keyedRows.map((r) => r.row));
+
+    $headers.find(".sort-arrows").removeClass("active").html("▲▼");
+    $(this)
+      .find(".sort-arrows")
+      .addClass("active")
+      .html(order === 1 ? "▲&nbsp;&nbsp;&nbsp;" : "▼&nbsp;&nbsp;&nbsp;");
+  });
+}
+
+export  {data, colorPalette, downloadBibtex, makeTableSortable, defaultColor, updateFilters, convertToID, getCategory, getValue, filterData, getActiveFilters, getDataEntry, showStudyModal, createColorScale, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, processQuery, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, getDeviceModelLabels, _otCols, _otRareValues, getOtherGroupedLabels, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};

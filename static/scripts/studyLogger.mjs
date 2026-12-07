@@ -230,6 +230,12 @@
  *     was clicked, triggering a file download.
  *     Extra fields: id {string} – HTML id of the button ("downloadFilteredCsv" or
  *                                  "downloadFullCsv").
+ * *   bibtex_download_clicked
+ *     The "Download Selection as .bib" or "Download Full Dataset as .bib" button
+ *     was clicked, triggering a file download.
+ *     Extra fields: id {string} – HTML id of the button ("downloadFilteredBibtex",
+ *                                  "downloadFullBibtex", or "study-bibtex-btn"
+ *                                  for the single-study button in the modal).
  * *   general_click
  *     A click that did not match any of the more specific categories above.
  *     Extra fields: el {object} – element description (tag, id, text, href).
@@ -380,6 +386,11 @@ function _classifyAndLogClick(e) {
     _log('find_similar_clicked', {});
     return;
   }
+  // "Download .bib" button inside the study detail modal
+  if (el.id === 'study-bibtex-btn' || el.closest?.('#study-bibtex-btn')) {
+    _log('bibtex_download_clicked', { id: 'study-bibtex-btn' });
+    return;
+  }
   // Chatbot open / close / reset
   if (el.id === 'chatbot-btn'   || el.closest?.('#chatbot-btn'))   { _log('chatbot_opened', {}); return; }
   if (el.id === 'chatbot-close' || el.closest?.('#chatbot-close')) { _log('chatbot_closed', {}); return; }
@@ -463,6 +474,10 @@ function _classifyAndLogClick(e) {
   // Download buttons live inside #toggle-menu-container — handle them before the generic branch
   if (el.id === 'downloadFilteredCsv' || el.id === 'downloadFullCsv') {
     _log('csv_download_clicked', { id: el.id });
+    return;
+  }
+  if (el.id === 'downloadFilteredBibtex' || el.id === 'downloadFullBibtex') {
+    _log('bibtex_download_clicked', { id: el.id });
     return;
   }
   // Button clicks (Select All, Deselect All, Reset) — checkbox changes are
