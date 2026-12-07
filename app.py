@@ -7,8 +7,10 @@ from werkzeug.exceptions import HTTPException
 from collections import Counter
 from typing import List
 from dotenv import load_dotenv
+import numpy as np
 import pandas as pd
 import json
+import threading
 import os
 import mimetypes
 import re
@@ -527,85 +529,108 @@ def generate_sidebar_panels(data, explanations):
 
     return sidebar_panels
 
-def load_similarity_matrix(relative_path):
-    """``(study_ids, matrix)`` of a square similarity matrix CSV.
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
-    The rows are put in the order of the columns, so the Similarity View can look
-    up both by the position in ``study_ids``; missing values become 'N/A'.
+SIMILARITY_MATRICES = {
+    "abstract": os.path.join(APP_DIR, "datasets", "abstract_similarity", "normalized_abstract_similarity.csv"),
+    "database": os.path.join(APP_DIR, "datasets", "database_similarity", "normalized_database_similarity.csv"),
+}
+LINK_MATRICES = {
+    "citation": os.path.join(APP_DIR, "datasets", "interconnections", "citation_matrix.csv"),
+    "coauthor": os.path.join(APP_DIR, "datasets", "interconnections", "coauthor_matrix.csv"),
+}
+
+# { name: (file signature, value) }, see _cached
+_cache = {}
+_cache_lock = threading.Lock()
+
+def _cached(name, paths, build):
+    """``build()``, rebuilt only when one of the files in ``paths`` has changed since
+    the last build, so an edited data file still shows on the next request. A build
+    that raises is not cached. Builds run one at a time, which also keeps the config
+    globals that load_data() fills from being written by two requests at once.
     """
-    df = pd.read_csv(os.path.join(os.path.dirname(__file__), relative_path), index_col=0)
+    signature = tuple(os.path.getmtime(p) if os.path.exists(p) else None for p in paths)
+    hit = _cache.get(name)
+    if hit and hit[0] == signature:
+        return hit[1]
+    with _cache_lock:
+        hit = _cache.get(name)
+        if hit and hit[0] == signature:
+            return hit[1]
+        value = build()
+        _cache[name] = (signature, value)
+        return value
+
+def read_matrix(path):
+    """A square matrix CSV with string row and column labels (study IDs)."""
+    df = pd.read_csv(path, index_col=0)
     df.index = df.index.astype(str)
     df.columns = df.columns.astype(str)
-    df = df.reindex(index=df.columns).fillna('N/A')
-    return df.columns.tolist(), df.values.tolist()
+    return df
 
-def load_similarity_data():
-    """Both similarity matrices for the Similarity View, or None if one cannot be read."""
-    try:
-        abstract_ids, abstract_matrix = load_similarity_matrix("datasets/abstract_similarity/normalized_abstract_similarity.csv")
-        database_ids, database_matrix = load_similarity_matrix("datasets/database_similarity/normalized_database_similarity.csv")
-    except Exception:
-        app.logger.exception("Could not load the similarity matrices")
-        return None
-    return {
-        'abstract_study_ids': abstract_ids,
-        'abstract_matrix': abstract_matrix,
-        'database_study_ids': database_ids,
-        'database_matrix': database_matrix,
-    }
+def load_similarity_json():
+    """JSON of both similarity matrices for the Similarity View; raises if one cannot be read.
 
-def load_citation_data(all_data_ids=None):
-    # Load citation and co-author matrices for timeline view.
-    # Returns two dict-of-dicts: { rowId(str): { colId(str): value } }
-    # so that JS can do matrix[nodeA][nodeB] directly.
-    # IDs present in data.csv but absent from the CSV files get all-zero rows.
+    Each is ``*_study_ids`` plus ``*_matrix`` with the rows in the order of the columns,
+    so the view looks up both by the position in the IDs; missing values become 'N/A'.
+    Values are rounded down to 7 decimals, which halves the page: the threshold steps
+    (multiples of 0.1) are multiples of 1e-7 as well, so rounding down keeps every value
+    on its side of each step, and the two decimals the view shows stay the same.
+    """
+    def build():
+        payload = {}
+        for name, path in SIMILARITY_MATRICES.items():
+            df = read_matrix(path)
+            df = np.floor(df.reindex(index=df.columns) * 1e7) / 1e7
+            payload[f"{name}_study_ids"] = df.columns.tolist()
+            payload[f"{name}_matrix"] = df.astype(object).where(df.notna(), "N/A").values.tolist()
+        return json.dumps(payload)
+    return _cached("similarity", list(SIMILARITY_MATRICES.values()), build)
 
-    if all_data_ids is None:
-        all_data_ids = []
+def load_links_json():
+    """``{name: JSON}`` of the citation and co-author links for the Timeline View.
 
-    def load_matrix(csv_path):
-        """Read a square matrix CSV and return a dict-of-dicts keyed by string ID."""
-        df = pd.read_csv(csv_path, index_col=0)
-        # Ensure both index and column names are strings
-        df.index = df.index.astype(str)
-        df.columns = df.columns.astype(str)
+    Only the non-zero entries are sent, as ``{row ID: {column ID: value}}``; the view
+    reads a missing pair as no link (citation: the row study cites the column study).
+    A matrix that cannot be read gives no links, so the Timeline still renders.
+    """
+    def build():
+        payload = {}
+        for name, path in LINK_MATRICES.items():
+            links = {}
+            try:
+                for row_id, row in read_matrix(path).iterrows():
+                    nonzero = {col: int(v) for col, v in row.items() if pd.notna(v) and v != 0}
+                    if nonzero:
+                        links[row_id] = nonzero
+            except Exception as e:
+                app.logger.warning(f"Could not load the {name} matrix: {e}")
+            payload[name] = json.dumps(links)
+        return payload
+    return _cached("links", list(LINK_MATRICES.values()), build)
 
-        result = {}
-        for row_id in df.index:
-            result[row_id] = {col_id: int(df.at[row_id, col_id])
-                              for col_id in df.columns}
+def _view_data_files():
+    """The files the shared view data is built from: the config and the files it names."""
+    with open(CONFIG_PATH, encoding="utf-8") as f:
+        config = yaml.safe_load(f) or {}
+    return [CONFIG_PATH, os.path.join(APP_DIR, config.get("explanations-path", "explanations.csv")),
+            *bibtex_metadata.paths_from_config(CONFIG_PATH)]
 
-        # Pad any IDs present in data.csv but missing from the matrix
-        for sid in all_data_ids:
-            if sid not in result:
-                # Add a zero row and a zero column entry for every existing row
-                result[sid] = {other: 0 for other in all_data_ids}
-                for other in result:
-                    if sid not in result[other]:
-                        result[other][sid] = 0
+def view_data():
+    """Template kwargs shared by the four main views (see _build_common_kwargs).
 
-        return result
-
-    citation_matrix = {}
-    coauthor_matrix = {}
-
-    try:
-        csv_path = os.path.join(os.path.dirname(__file__), "datasets/interconnections/citation_matrix.csv")
-        citation_matrix = load_matrix(csv_path)
-    except Exception as e:
-        app.logger.warning(f"Could not load the citation matrix: {e}")
-        # Fall back to an all-zero matrix so the timeline still renders
-        citation_matrix = {sid: {other: 0 for other in all_data_ids} for sid in all_data_ids}
-
-    try:
-        csv_path = os.path.join(os.path.dirname(__file__), "datasets/interconnections/coauthor_matrix.csv")
-        coauthor_matrix = load_matrix(csv_path)
-    except Exception as e:
-        app.logger.warning(f"Could not load the co-author matrix: {e}")
-        coauthor_matrix = {sid: {other: 0 for other in all_data_ids} for sid in all_data_ids}
-
-    return citation_matrix, coauthor_matrix
-
+    Also fills the config globals (load_data), so call it before reading them.
+    Raises if the data cannot be loaded.
+    """
+    def build():
+        result = load_data(config_path=CONFIG_PATH)
+        if isinstance(result, str):
+            raise RuntimeError(result)
+        data, explanations, abstracts, titles = result
+        sidebar_panels = generate_sidebar_panels(data, explanations)
+        return _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles)
+    return _cached("views", _view_data_files(), build)
 
 def _load_view_data():
     """Load everything the four main views share.
@@ -615,13 +640,11 @@ def _load_view_data():
         ``(None, (response, status_code))`` on failure — routes can do
         ``if err: return err`` to short-circuit immediately.
     """
-    result = load_data(config_path=CONFIG_PATH)
-    if isinstance(result, str):
-        app.logger.error(result)
+    try:
+        return view_data(), None
+    except Exception:
+        app.logger.exception("Could not load the study data")
         return None, error_page(500)
-    data, explanations, abstracts, titles = result
-    sidebar_panels = generate_sidebar_panels(data, explanations)
-    return _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles), None
 
 
 def _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles):
@@ -649,6 +672,8 @@ def _build_common_kwargs(data, explanations, sidebar_panels, abstracts, titles):
         token_search_columns=json.dumps(TOKEN_SEARCH_COLUMNS),
         token_search_options=json.dumps(TOKEN_SEARCH_OPTIONS),
         special_orders=json.dumps(SPECIAL_ORDERS),
+        # Columns the Similarity and Timeline Views do not offer for colouring the nodes
+        excluded_categories=json.dumps(_colour_excluded_categories()),
     )
 
 
@@ -732,17 +757,16 @@ def similarity():
     if err:
         return err
 
-    similarity_data = load_similarity_data()
-    if similarity_data is None:
+    try:
+        similarity_data = load_similarity_json()
+    except Exception:
+        app.logger.exception("Could not load the similarity matrices")
         return error_page(500)
-
-    excluded_categories = _colour_excluded_categories()
 
     return render_template(
         "similarity.html",
         current_view="similarityView",
-        similarity_data=json.dumps(similarity_data),
-        excluded_categories=json.dumps(excluded_categories),
+        similarity_data=similarity_data,
         **view_kwargs,
     )
 
@@ -752,16 +776,13 @@ def timeline():
     if err:
         return err
 
-    all_data_ids = [str(entry['ID']) for entry in view_kwargs['data']]
-    citation_matrix, coauthor_matrix = load_citation_data(all_data_ids)
-    excluded_categories = _colour_excluded_categories()
+    links = load_links_json()
 
     return render_template(
         "timeline.html",
         current_view="timeView",
-        citation_matrix=json.dumps(citation_matrix),
-        coauthor_matrix=json.dumps(coauthor_matrix),
-        excluded_categories=json.dumps(excluded_categories),
+        citation_matrix=links["citation"],
+        coauthor_matrix=links["coauthor"],
         **view_kwargs,
     )
 
@@ -773,9 +794,7 @@ def add_study():
         # which is normally called by the main view routes.  If a worker receives /add_study
         # as its very first request, the globals would still hold their module-level defaults
         # (empty string / empty list), causing wrong field types in the rendered form.
-        result = load_data(CONFIG_PATH)
-        if isinstance(result, str):
-            raise RuntimeError(result)
+        view_data()
 
         # The annotated columns only: the BibTeX ones come from the study's entry
         database_path, _, _ = bibtex_metadata.paths_from_config(CONFIG_PATH)
