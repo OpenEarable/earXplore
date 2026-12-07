@@ -1,7 +1,10 @@
 database-path: datasets/data.csv
 explanations-path: datasets/explanations.csv
-# Source of truth for Keywords, Authors, Study Link, Title and Abstract
+# Source of truth for Keywords, Authors, Study Link, Title, Abstract, Pages and Venue.
+# `python bibtex_metadata.py` copies these values into the database CSV.
 bibtex-path: datasets/bibtexs.bib
+# Patterns that derive the Venue tag from each BibTeX entry
+venues-path: configs/venues.yaml
 
 # Columns always excluded from the normal sidebar filter UI.
 # Note: performance-metrics-columns are excluded automatically — no need to repeat them here.
@@ -20,7 +23,7 @@ performance-metrics-columns:
   - "Interaction_PANEL_F1-Score of Interaction Detection (User-Dependent)"
   - "Interaction_PANEL_F1-Score of Interaction Detection (User-Independent)"
 
-select-deselect-all-categories: ["Location", "Input Body Part", "Sensing_PANEL_Sensors",
+select-deselect-all-categories: ["Location", "Input Body Part", "Sensing_PANEL_Sensors", "Venue",
   "Study_PANEL_Evaluation of Settings", "Study_PANEL_Evaluation of User-Related Conditions",
   "Study_PANEL_Evaluation of Device-Related Conditions",
   "Study_PANEL_Evaluation of Environment-Related Conditions"]
@@ -40,8 +43,4 @@ other-threshold-columns: ["Keywords", "Sensing_PANEL_Sensors", "Study_PANEL_Eval
   "Study_PANEL_Evaluation of User-Related Conditions",
   "Study_PANEL_Evaluation of Device-Related Conditions",
   "Study_PANEL_Evaluation of Environment-Related Conditions", "Gesture"]
-token-search-columns: ["Main Author", "Gesture", "Keywords", "Authors", "Title", "Abstract", "Venue"]
-# Token-search columns whose options are fixed names, each identified by the patterns in the
-# given file, instead of the values found in the column (see configs/venues.yaml).
-token-search-patterns:
-  Venue: configs/venues.yaml
+token-search-columns: ["Main Author", "Gesture", "Keywords", "Authors", "Title", "Abstract"]

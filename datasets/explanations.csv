@@ -37,3 +37,5 @@ Abstract,A brief summary of the study.
 Study Link,Link to the study.
 Title,The title of the study.
 Authors,The authors of the study.
+Pages,"The number of pages of the publication, taken from its BibTeX entry."
+Venue,"The publication venue, grouped into the most common conferences and journals. Smaller venues are listed as Other. Derived automatically from the BibTeX entry."

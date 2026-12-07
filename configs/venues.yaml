@@ -1,25 +1,79 @@
-# Venues offered in the Venue search of the Metadata panel.
+# Venue tags, derived from each study's BibTeX entry by bibtex_metadata.py.
 #
-# Each key is a venue name users can pick (in this order). A study matches the
-# venue when its "Venue" cell in data.csv matches ANY of the listed patterns.
+# A study's venue text is its BibTeX series, booktitle and journal fields joined
+# together (e.g. "CHI EA '19 | Extended Abstracts of the 2019 CHI Conference ...").
+# The FIRST tag in this file with a pattern matching that text becomes the
+# study's Venue; a study matching no tag gets "Other". Order therefore matters:
+# keep specific tags (CHI EA, UbiComp Companion) above broader ones (CHI, ISWC).
+#
 # Patterns are case-insensitive regular expressions searched anywhere in the
-# cell, so a plain piece of text works as-is. Use \b for word boundaries
+# text, so a plain piece of text works as-is. Use \b for word boundaries
 # (\bCHI\b matches "CHI '25" but not "OzCHI") and \. for a literal dot.
 # Write patterns in single quotes so backslashes are kept.
 #
-# To add a venue, add a new key with its patterns; no code changes needed.
-
-CHI:
-  - '\bCHI\b'                                  # CHI '25, CHI EA '21, 2023 CHI Conference on Human Factors ...
-  - 'SIGCHI Conference on Human Factors'       # older proceedings titles
+# A venue gets its own tag once it holds about three studies; smaller ones stay
+# under "Other". After editing, run `python bibtex_metadata.py` from the repo
+# root to rewrite the Venue column of datasets/data.csv.
 
 IMWUT:
+  - 'Interact\. Mob\. Wearable Ubiquitous'          # Proc. ACM Interact. Mob. Wearable Ubiquitous Technol.
+  - 'Interactive, Mobile, Wearable and Ubiquitous'
   - '\bIMWUT\b'
-  - 'Interact\. Mob\. Wearable Ubiquitous'     # Proc. ACM Interact. Mob. Wearable Ubiquitous Technol.
-  - 'Interactive, Mobile, Wearable and Ubiquitous Technologies'
 
-UbiComp/ISWC:
-  - '\bUbiComp\b'
+# Demos, posters and workshops of UbiComp/ISWC (adjunct and companion proceedings)
+UbiComp Companion:
+  - '\bUbiComp\b[^|]*\b(Adjunct|Companion)\b'       # series: UbiComp/ISWC '21 Adjunct, UbiComp Companion '25
+  - '(Adjunct|Companion)\b.*Pervasive and Ubiquitous Computing'
+  - '\bEarComp\b'                                   # Workshop on Earable Computing, held at UbiComp
+
+CHI EA:
+  - '\bCHI EA\b'
+  - 'Extended Abstracts.*\bCHI\b'
+  - '\bCHI\b.*Extended Abstracts'
+
+CHI:
+  - '\bCHI\b'
+  - 'Conference on Human Factors in Computing Systems'
+
+ISWC:
   - '\bISWC\b'
-  - 'Pervasive and Ubiquitous Computing'       # International Joint Conference on Pervasive and Ubiquitous Computing
-  - 'Symposium on Wearable Comput'             # International Symposium on Wearable Computers / Computing
+  - 'Symposium on Wearable Comput'                  # International Symposium on Wearable Computers
+
+UIST:
+  - '\bUIST\b'
+  - 'User Interface Software and Technology'
+
+SenSys:
+  - '\bSenSys\b'
+  - 'Embedded Networked Sensor Systems'
+
+MobiCom:
+  - '\bMobiCom\b'
+  - 'Mobile Computing and Networking'
+
+MobileHCI:
+  - '\bMobileHCI\b'
+  - 'Human[- ]Computer Interaction with Mobile Devices'
+
+IUI:
+  - '\bIUI\b'
+  - 'Intelligent User Interfaces'
+
+ICMI:
+  - '\bICMI\b'
+  - 'International Conference on Multimodal Interaction'
+
+# Proceedings of the ACM on Human-Computer Interaction (CSCW, ISS, ...)
+PACM HCI:
+  - 'Proc\. ACM Hum\.-Comput\. Interact'
+  - 'Proceedings of the ACM on Human-Computer Interaction'
+
+EMBC:
+  - '\bEMBC\b'
+  - 'Engineering in Medicine and Biology Society'
+
+IEEE IoT Journal:
+  - 'IEEE Internet of Things Journal'
+
+IEEE TMC:
+  - 'IEEE Transactions on Mobile Computing'

@@ -1,0 +1,94 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository. Read [README.md](./README.md) for the user-facing overview.
+
+## What this is
+
+EarXplore is a Flask app that serves a curated database of 141 studies on interaction with earables, annotated along 33 criteria, through four views (Tabular, Graphical, Similarity, Timeline). It accompanies the paper *EarXplore: An Open Research Database on Earable Interaction* (Hummel et al., IMWUT 10(4), Article 222, 2026, doi:10.1145/3857924). The paper defines the scope, the inclusion criteria and the meaning of every criterion. Do not change what a criterion means, add criteria or recode values without the maintainers asking for it.
+
+There is no build step, no database server and no test suite. The data lives in CSV, BibTeX and YAML files; the frontend is plain ES modules.
+
+## Map
+
+| Path | What it is |
+|---|---|
+| `app.py` | All routes, data loading (`load_data`), sidebar generation (`generate_sidebar_panels`), forms, chatbot proxy, BibTeX export. |
+| `bibtex_metadata.py` | Flask-free module: BibTeX parsing, venue tagging, and the `data.csv` sync (`python bibtex_metadata.py`). Imported by `app.py`; safe to import from CI and notebooks. |
+| `configs/earXplore_interaction.yaml` | Runtime configuration: paths and which columns get which filter UI. |
+| `configs/venues.yaml` | Ordered regex patterns that map a BibTeX venue to a Venue tag. |
+| `datasets/data.csv` | One row per study. |
+| `datasets/bibtexs.bib` | One entry per study; source of truth for the bibliographic columns. |
+| `datasets/explanations.csv` | Tooltip text, one row per `data.csv` column. |
+| `datasets/{abstract_similarity,database_similarity,interconnections}/` | Derived matrices (see below). `interconnections/extracted_citations/paper_<ID>_citations.bib` are the GROBID-extracted reference lists. |
+| `templates/base.html` | Layout, sidebar, modals, chatbot; passes all server data to the browser as `data-*` attributes on `<body>`. |
+| `static/scripts/dataUtility.mjs` | Shared frontend hub: reads the `data-*` attributes, `filterData`, `showStudyModal`, colour scales, downloads. |
+| `static/scripts/base.mjs` | Sidebar wiring, filter persistence, chatbot UI. |
+| `static/scripts/{tableView,barChart,similarity,timeline}.mjs` | One module per view; `d3DrawingUtility.mjs` holds shared D3 drawing code. |
+| `static/scripts/{filter,tokenSearch,studyLogger}.mjs`, `add_study.js` | Column toggles, search-box filters, opt-in usage logger for the user study, contribution form. |
+| `static/scripts/nouislider.js` | Vendored third-party library. Do not edit. |
+| `git_actions_scripts/update_similarity_matrices*.py` | Recompute the Database and Abstract Similarity (and the co-author matrix); run by the GitHub Action. |
+| `.github/workflows/update-matrices.yml` | Runs on merged PRs into `master`: sync, update script, commit. |
+| `computation_notebooks/` | Initial computation of the matrices and the analyses behind the paper's figures. Not part of the app. |
+| `similarity_human_matching/` | Separate small Flask app used for the paper's human validation of the similarity metrics. Its `ratings_*.json` and `pair_assignments.json` are research data: do not modify them. |
+
+Out of scope: `git_actions_scripts/{search_candidates,screen_candidates,extract_studies,categorise_proposed}.py` are an unfinished pipeline for finding and categorising new studies. Do not document, refactor or depend on them unless asked.
+
+## Running and verifying
+
+```bash
+pip install -r requirements.txt
+python app.py                  # http://localhost:888
+python bibtex_metadata.py      # sync BibTeX values into data.csv (idempotent)
+```
+
+With no test suite, verify changes through Flask's test client. Every route should return 200:
+
+```bash
+python -c "import app; c = app.app.test_client(); print([(r, c.get(r).status_code) for r in ['/', '/bar-chart', '/similarity', '/timeline', '/add_study', '/export_bibtex']])"
+```
+
+`import app` prints three mail-configuration lines; that is expected. Frontend changes cannot be checked this way: say so when you hand over, and ask the user to check the affected view in a browser.
+
+## Data invariants
+
+- **Study IDs are permanent.** `ID` keys the BibTeX citation keys, the row and column labels of every matrix, the embeddings, `extracted_citations/paper_<ID>_citations.bib` and the participants' usage logs. Never renumber or reuse an ID; a new study gets the next free ID.
+- **The BibTeX file is the source of truth** for `Title`, `Authors`, `Abstract`, `Keywords`, `Study Link`, `Pages` and `Venue` (`bibtex_metadata.DERIVED_COLUMNS`). Edit the `.bib` (or `venues.yaml` for Venue) and run `python bibtex_metadata.py`; do not hand-edit those columns in `data.csv`, since the sync and the app overwrite them. The app applies them again on every load, so the website never shows stale CSV values.
+- **BibTeX format the parser relies on:** citation key `<ID>_<first author's last name>_<year>`, one field per line as `field = {value},`, and the entry's closing `}` at the start of a line. The parser is a regex, not a BibTeX library.
+- **Venue tags:** the venue text is `series | booktitle | journal`; the first tag in `venues.yaml` whose pattern matches wins, otherwise `Other`. Keep specific tags above broad ones (`CHI EA` before `CHI`, `UbiComp Companion` before `ISWC`). A venue gets its own tag at about three studies.
+- **Columns:** `<Panel>_PANEL_<Criterion>` puts a column into that sidebar panel; unprefixed columns go to *General Information* unless they are listed in `metadata-sidebar-categories`. Every column needs a row in `explanations.csv`. The 33 criteria are all columns except `ID`, `Abstract`, `Study Link`, `Title`, `Authors`, `Pages` and `Venue`.
+- **Cell values:** in the filterable columns, multiple values are comma-separated, so a single value must not contain a comma. Empty cells become `N/A` on load. The parenthetical columns use `Value (details)`, e.g. `Yes (N=18)`, and the performance columns use `97 (N=2)`; filters use the part before the parenthesis. Reuse existing labels rather than adding near-duplicates; the paper describes the label consolidation.
+- **Reading `data.csv` from Python without reformatting it:** use `pd.read_csv(path, dtype=str, keep_default_na=False)` and write back with the file's own CRLF line endings. Default `read_csv` turns integer columns with gaps into floats. `bibtex_metadata.sync_data_csv` shows the pattern.
+
+## Derived data
+
+| File | Produced by | Notes |
+|---|---|---|
+| `database_similarity/normalized_database_similarity.csv` | update script, `database_similarity.ipynb` | The script uses explicit column lists (`single_value_columns`, `multi_value_and_string_columns`, ...). A new criterion is ignored until it is added there and in the notebook. |
+| `abstract_similarity/data_with_embeddings.csv` (+ `abstract_similarity.csv`, `normalized_abstract_similarity.csv`) | update script, `abstract_similarity.ipynb` | Needs `GEMINI_API_KEY`. Only IDs missing from `data_with_embeddings.csv` get embedded, so changing an existing abstract does not refresh its embedding. Remove that row first to re-embed it. |
+| `interconnections/coauthor_matrix.csv` | update script, `author_connections_timeline.ipynb` | Exact (case-insensitive) author-name overlap, using the BibTeX author lists. |
+| `interconnections/citation_matrix.csv` | `grobid_citations_metadata.ipynb` only | Row cites column. Needs the PDFs and a GROBID server; never updated automatically. |
+
+Do not hand-edit these files. The GitHub Action regenerates and commits them after every merged PR into `master`, so run the same steps locally (`python bibtex_metadata.py`, then the update script) if your change affects them. Otherwise the bot commit will produce a diff you did not expect.
+
+## Code conventions
+
+- **Configuration before code.** Most filter behaviour is driven by `configs/earXplore_interaction.yaml`. `load_data()` reads it on every request and fills module-level globals in `app.py`; the defaults at the top of `app.py` are placeholders, not settings. A few things are still hard-coded in `app.py`: `get_performance_metrics_mapping`, the slider cap of 25 for *Number of Selected Gestures*, `FREE_TEXT_COLUMNS` (Title and Abstract are substring searches), `COLOURABLE_METADATA_CATEGORIES`, the panel order of the submission e-mail and the column exclusions of the Add Study form.
+- **Passing new data to the browser:** add it to `_build_common_kwargs` in `app.py`, add a `data-*` attribute on `<body>` in `templates/base.html`, and read it in `dataUtility.mjs`.
+- **Filter state** lives in `sessionStorage["filters"]` as `{valueFilters, rangeFilters, exclusiveFilters, tokenFilters, categoryFilters}`. Checkbox ids are `<value>--<column>` with spaces encoded as `€` (`convertToID` decodes them).
+- **Frontend dependencies** (jQuery, Bootstrap, D3 v7, marked, DOMPurify) load from CDNs in the templates; there is no package manager or bundler.
+- **Security:** escape data-derived strings with `escapeHtml` before inserting them as HTML; render chatbot markdown only through `DOMPurify`. Forms are CSRF-protected and use the hidden `website` field as a honeypot; `/api/chat` is CSRF-exempt but rate-limited (20 per day per IP). The single-study export only puts citation keys matching `[\w.-]+` into the download file name.
+- **Chatbot:** the app sends no system prompt; EarBot's instructions are configured on the LLM provider side. History is limited to user/assistant messages, the last 10, with 400 characters each.
+- **Files are CRLF** (git `autocrlf`). Keep line endings when rewriting files programmatically.
+- Keep changes small, and match the surrounding style and comment density.
+
+## Never commit
+
+- `.env` files (API keys, SMTP settings).
+- `datasets/usage_logs/`: participant data from the user study.
+- Study PDFs or extracted full texts (copyright).
+
+## Known pitfalls
+
+- When a filter value or filterable column is new (for example a new sensor, or the Venue column), visitors who already have filter state in their session see it unchecked, which can empty their results until they open a new tab. Keep this in mind when you add values or columns.
+- `dataUtility.mjs` logs device-model debug output to the browser console. Leave it unless asked to remove it.
+- `MAIL_USERNAME`/`MAIL_PASSWORD` are not wired into `app.py` (see the README if SMTP authentication is needed).

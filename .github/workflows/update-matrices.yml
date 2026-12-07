@@ -35,6 +35,11 @@ jobs:
       - name: Install update script dependencies
         run: pip install -r .github/workflows/requirements_update_similarity_matrices.txt
 
+      # The BibTeX file is the source of truth for Title, Authors, Abstract, Keywords,
+      # Study Link, Pages and Venue: copy them into data.csv before anything reads it
+      - name: Sync BibTeX metadata into data.csv
+        run: python bibtex_metadata.py
+
       - name: Run update script
         run: python git_actions_scripts/update_similarity_matrices_and_author_connections.py
         env:
