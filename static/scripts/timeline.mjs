@@ -382,7 +382,10 @@ $(document).ready(function () {
     const height = $("#timeline-graph-container").height();
     const innerHeight = height - margin.top - margin.bottom;
     const axisHeight = innerHeight;
-  
+
+    // No room to draw, e.g. while the window is minimised; the next resize redraws
+    if (innerWidth <= 0 || innerHeight <= 0) return;
+
     // get the current font size
     const responsiveFontSize = getComputedStyle(document.body)
       .getPropertyValue("--resp-font-ticks-bg")
