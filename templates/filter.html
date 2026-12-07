@@ -18,7 +18,18 @@
       <button type="button" class="select-button" id="toggleSelectAllColumns">Select All</button>
       <button type="button" class="select-button" id="toggleDeselectAllColumns">Deselect All</button>
       <button type="button" class="select-button" id="reset-filters-button">Reset Selection</button>
-      {% block toggle_extra_buttons %}{% endblock %}
+      {# One download per scope, with the file format as the choice. The ids are
+      used by tableView.mjs, barChart.mjs and studyLogger.mjs #}
+      <div class="download-group">
+        <span>Download Selection as</span>
+        <button type="button" class="download-button" id="downloadFilteredCsv" title="Download the current selection as .csv">.csv</button>
+        <button type="button" class="download-button" id="downloadFilteredBibtex" title="Download the current selection as .bib">.bib</button>
+      </div>
+      <div class="download-group">
+        <span>Download Full Dataset as</span>
+        <button type="button" class="download-button" id="downloadFullCsv" title="Download the full dataset as .csv">.csv</button>
+        <button type="button" class="download-button" id="downloadFullBibtex" title="Download the full dataset as .bib">.bib</button>
+      </div>
     </div>
     <div class="mb-4">
       <div id="columnToggles" >

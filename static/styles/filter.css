@@ -10,6 +10,15 @@
   margin: 0.5em 0;
 }
 
+/* "Download Selection as [.csv] [.bib]" */
+.download-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: var(--font-md);
+  white-space: nowrap;
+}
+
 #select-filter-button {
   display: none;
   font-size: var(--font-bg);
