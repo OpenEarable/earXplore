@@ -16,6 +16,8 @@ import {
   GESTURE_COUNT_COL,
   GESTURE_BUCKET_ORDER,
   getGestureBucket,
+  downloadBibtex,
+  makeTableSortable,
 } from "./dataUtility.mjs";
 
 
@@ -206,8 +208,9 @@ $(document).ready(function () {
     chartTitleElement.className = "chart-title";
     chartTitleElement.innerHTML = `
       <h5>${chartTitle}</h5>
-      <img src="${questionCirclePath}" class="question-circle" title="${explanations[category]}" alt="Information about the category of this chart">
+      <img src="${questionCirclePath}" class="question-circle" data-bs-toggle="tooltip" title="${explanations[category]}" alt="Information about the category of this chart">
     `;
+    new bootstrap.Tooltip(chartTitleElement.querySelector('img'));
   
     const chartContainer = document.createElement("div");
     chartContainer.className = "chart-container";
@@ -412,6 +415,7 @@ $(document).ready(function () {
           `Studies for ${category.split("_").pop()} filtered by "${label}"`
         );
         $("#rowDetailsContainerBarCharts").html(tableHTML);
+        makeTableSortable($("#rowDetailsContainerBarCharts table"));
         $("#table-modal").modal("show");
       },
     };
@@ -542,5 +546,14 @@ $(document).ready(function () {
 
   $("#downloadFullCsv").on("click", function () {
     downloadCsv(data, "full_data.csv");
+  });
+
+  $("#downloadFilteredBibtex").on("click", function () {
+    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
+    downloadBibtex(filterData(filters));
+  });
+
+  $("#downloadFullBibtex").on("click", function () {
+    downloadBibtex();
   });
 });

@@ -2,6 +2,7 @@ datasets/interconnections/citation_confirmation.xlsx
 datasets/interconnections/citation_matrix_initial.csv
 computation_notebooks/dataset_prep.ipynb
 datasets/Dimensions_260429.csv
+datasets/usage_logs
 datasets/interconnections/high_confidence_citations.xlsx
 datasets/usage_logs
 .venv
@@ -12,3 +13,15 @@ __pycache__
 *.pyo
 .DS_Store
 Thumbs.db
+
+# Candidate pipeline outputs (datasets/candidates/seen.csv is state and IS committed)
+/candidates.csv
+/rejected.csv
+/*_raw.csv
+/test.csv
+
+# Step 2: PDFs and extracted texts are copyrighted, never commit them
+/pdfs/
+/extraction_work/
+/proposed.csv
+/proposed.bib

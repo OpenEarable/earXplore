@@ -1,12 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     {# Meta Information #}
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
-    <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png') }}">
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="{{ url_for('static', filename='favicon-16x16.png') }}"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="{{ url_for('static', filename='favicon-32x32.png') }}"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="64x64"
+      href="{{ url_for('static', filename='favicon.png') }}"
+    />
 
     {# Links #}
     <link
@@ -24,6 +39,11 @@
       rel="stylesheet"
       type="text/css"
       href="{{ url_for('static', filename='styles/base.css') }}"
+    />
+    <link
+      rel="stylesheet"
+      type="text/css"
+      href="{{ url_for('static', filename='styles/studyLogger.css') }}"
     />
     {% block styles %} {% endblock styles %} {# Scripts #}
     <script src="{{ url_for('static', filename='scripts/nouislider.js') }}"></script>
@@ -62,6 +82,7 @@
     data-other-threshold-rare-values="{{ other_threshold_rare_values }}"
     data-token-search-columns="{{ token_search_columns }}"
     data-token-search-options="{{ token_search_options }}"
+    data-token-search-patterns="{{ token_search_patterns }}"
   >
     {# Success Message Alert #} {% if success_message %}
     <div
@@ -102,7 +123,7 @@
       }
     </script>
     {% endif %} {# Mask for the Sidebar #}
-    <div id="mask"></div>
+    <div id="mask" aria-hidden="true"></div>
 
     {# Left Section #}
     <div class="left-section">
@@ -179,6 +200,17 @@
 
         {# Add Study Button #}
         <div class="d-flex align-items-center" id="nav-r">
+          {# User-study behavior recorder — participants click this to
+          start/stop logging #}
+          <button
+            id="study-log-btn"
+            class="add-study-button"
+            data-recording="0"
+            title="Start recording your interactions for the user study"
+          >
+            <span class="sl-dot" aria-hidden="true"></span>
+            <span class="navbar-text sl-label">Start Recording Usage</span>
+          </button>
           <a href="{{ url_for('add_study')}}">
             <button class="add-study-button">
               <span class="navbar-text"> Add study or report mistake! </span>
@@ -290,11 +322,13 @@
           <div class="filter-group" data-col="{{ slider.value }}">
             <strong>{{ slider.value.split('_')[-1] }}</strong>
             {% if slider.explanation is not none %}
-            <span title="{{ slider.explanation }}" class="ms-1">
+            <span class="ms-1">
               <img
                 src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                 alt="Question Mark Icon within a circle"
                 class="question-circle"
+                data-bs-toggle="tooltip"
+                title="{{ slider.explanation }}"
               />
             </span>
             {% endif %}
@@ -326,6 +360,7 @@
                   src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                   alt="Question Mark Icon within a circle"
                   class="question-circle"
+                  data-bs-toggle="tooltip"
                   title="{{ category.explanation }}"
                 />
                 {% endif %}
@@ -382,24 +417,25 @@
               {% endfor %}
             </div>
           </div>
-          {% endfor %}
-
-          {# Performance metrics block – rendered last, no sub-headings for type checkboxes #}
-          {% if panel.performance_block and panel.performance_block.slider %}
+          {% endfor %} {# Performance metrics block – rendered last, no
+          sub-headings for type checkboxes #} {% if panel.performance_block and
+          panel.performance_block.slider %}
           <div class="filter-group mt-2" id="performance-metrics-block">
-            {# Hidden sentinel divs so the modal loop picks up the 4 real performance columns #}
-            {% for metric_type, eval_map in panel.performance_block.col_map.items() %}
-              {% for eval_type, col_name in eval_map.items() %}
-              <div class="filter-group d-none" data-col="{{ col_name }}"></div>
-              {% endfor %}
-            {% endfor %}
+            {# Hidden sentinel divs so the modal loop picks up the 4 real
+            performance columns #} {% for metric_type, eval_map in
+            panel.performance_block.col_map.items() %} {% for eval_type,
+            col_name in eval_map.items() %}
+            <div class="filter-group d-none" data-col="{{ col_name }}"></div>
+            {% endfor %} {% endfor %}
             <strong>{{ panel.performance_block.slider.value }}</strong>
             {% if panel.performance_block.slider.explanation %}
-            <span title="{{ panel.performance_block.slider.explanation }}" class="ms-1">
+            <span class="ms-1">
               <img
                 src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                 alt="Question Mark Icon within a circle"
                 class="question-circle"
+                data-bs-toggle="tooltip"
+                title="{{ panel.performance_block.slider.explanation }}"
               />
             </span>
             {% endif %}
@@ -425,10 +461,12 @@
                   value="{{ value }}"
                   id="{{ value | replace(' ', '€') }}--Performance_Metric_Type"
                 />
-                <label for="{{ value | replace(' ', '€') }}--Performance_Metric_Type">{{ value }}</label>
+                <label
+                  for="{{ value | replace(' ', '€') }}--Performance_Metric_Type"
+                  >{{ value }}</label
+                >
               </div>
-              {% endfor %}
-              {% for value in panel.performance_block.eval_types %}
+              {% endfor %} {% for value in panel.performance_block.eval_types %}
               <div class="checkbox-wrapper">
                 <input
                   type="checkbox"
@@ -437,7 +475,10 @@
                   value="{{ value }}"
                   id="{{ value | replace(' ', '€') }}--Performance_Evaluation_Type"
                 />
-                <label for="{{ value | replace(' ', '€') }}--Performance_Evaluation_Type">{{ value }}</label>
+                <label
+                  for="{{ value | replace(' ', '€') }}--Performance_Evaluation_Type"
+                  >{{ value }}</label
+                >
               </div>
               {% endfor %}
               <div class="checkbox-wrapper">
@@ -448,18 +489,30 @@
                   value="Include N/A"
                   id="Include€N/A--Performance_NA_Include"
                 />
-                <label for="Include€N/A--Performance_NA_Include">Include N/A</label>
+                <label for="Include€N/A--Performance_NA_Include"
+                  >Include N/A</label
+                >
               </div>
             </div>
           </div>
-          {% endif %}
-
-          {# Device Model custom filter block – fixed brand options with keyword matching #}
-          {% if panel.device_model_block %}
+          {% endif %} {# Device Model custom filter block – fixed brand options
+          with keyword matching #} {% if panel.device_model_block %}
           <div class="filter-group mt-2" id="device-model-block">
-            {# Hidden sentinel kept for compatibility; filtering reads column/options from body data-attributes #}
-            <div class="filter-group d-none" data-col="{{ panel.device_model_block.column }}"></div>
-            <strong>Device Model</strong><br />
+            {# Hidden sentinel kept for compatibility; filtering reads
+            column/options from body data-attributes #}
+            <div
+              class="filter-group d-none"
+              data-col="{{ panel.device_model_block.column }}"
+            ></div>
+            <strong>Device Model</strong>{% if
+            panel.device_model_block.explanation %}
+            <img
+              src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
+              alt="Question Mark Icon within a circle"
+              class="question-circle"
+              data-bs-toggle="tooltip"
+              title="{{ panel.device_model_block.explanation }}"
+            />{% endif %}<br />
             <div class="d-flex flex-wrap flex-row gap-1 mt-2">
               {% for option in panel.device_model_block.options %}
               <div class="checkbox-wrapper">
@@ -470,33 +523,117 @@
                   value="{{ option }}"
                   id="{{ option | replace(' ', '€') }}--{{ panel.device_model_block.column | replace(' ', '€') }}"
                 />
-                <label for="{{ option | replace(' ', '€') }}--{{ panel.device_model_block.column | replace(' ', '€') }}">{{ option }}</label>
+                <label
+                  for="{{ option | replace(' ', '€') }}--{{ panel.device_model_block.column | replace(' ', '€') }}"
+                  >{{ option }}</label
+                >
               </div>
               {% endfor %}
             </div>
           </div>
-          {% endif %}
-
-          {# Token-search blocks (Main Author, Keywords, Authors, etc.) #}
-          {% for ts in panel.token_search_block %}
-          <div class="filter-group mt-2 token-search-group" data-col="{{ ts.column }}">
-            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-              <strong>{{ ts.label }}</strong>
+          {% endif %} {# Token-search blocks (Main Author, Keywords, Authors,
+          etc.) #} {% for ts in panel.token_search_block %}
+          <div
+            class="filter-group mt-2 token-search-group"
+            data-col="{{ ts.column }}"
+          >
+            <div
+              class="d-flex justify-content-between align-items-center gap-2 mb-1"
+            >
+              <div class="d-flex align-items-center gap-1">
+                <strong>{{ ts.label }}</strong>
+                {% if ts.explanation %}
+                <img
+                  src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
+                  alt="Question Mark Icon within a circle"
+                  class="question-circle"
+                  data-bs-toggle="tooltip"
+                  title="{{ ts.explanation }}"
+                />
+                {% endif %}
+              </div>
               <div class="d-flex gap-1">
-                <button type="button" class="select-button token-deselect-all" data-col="{{ ts.column }}">Clear Selection</button>
+                <button
+                  type="button"
+                  class="select-button token-deselect-all"
+                  data-col="{{ ts.column }}"
+                >
+                  Clear Selection
+                </button>
               </div>
             </div>
             <div class="token-search-input-wrapper">
-              <input type="text" class="token-search-input form-control form-control-sm" placeholder="Search {{ ts.label }}..." data-col="{{ ts.column }}" autocomplete="off" />
+              <input
+                type="text"
+                class="token-search-input form-control form-control-sm"
+                placeholder="Search {{ ts.label }}..."
+                data-col="{{ ts.column }}"
+                autocomplete="off"
+              />
               <div class="token-suggestions" data-col="{{ ts.column }}"></div>
             </div>
-            <div class="token-selected-container" data-col="{{ ts.column }}"></div>
+            <div
+              class="token-selected-container"
+              data-col="{{ ts.column }}"
+            ></div>
           </div>
           {% endfor %}
-
         </div>
       </div>
       {% endfor %}
+    </aside>
+
+    {# Chatbot Button #}
+    <button id="chatbot-btn" aria-label="Open chatbot" title="Chat">
+      <img
+        src="{{ url_for('static', filename='images/helper-icon.svg') }}"
+        alt="Chatbot Icon"
+        title="Talk to website assistant"
+      />
+    </button>
+
+    {# Chatbot Overlay #}
+    <div id="chatbot-overlay" aria-hidden="true"></div>
+
+    {# Chatbot Panel #}
+    <aside
+      id="chatbot-panel"
+      aria-hidden="true"
+      aria-label="Chatbot panel"
+      role="dialog"
+      aria-modal="true"
+      inert
+    >
+      <div class="chatbot-header">
+        <div id="chatbot-name">EarBot</div>
+        <div id="chatbot-func">
+          <button id="chatbot-reset" aria-label="Reset chatbot">
+            <img
+              src="{{ url_for('static', filename='images/refresh-icon.svg') }}"
+              alt="Reset Icon"
+              title="Refresh conversation"
+            />
+          </button>
+          <button id="chatbot-close" aria-label="Close chatbot">
+            <img
+              src="{{ url_for('static', filename='images/close-icon.svg') }}"
+              alt="Close Icon"
+              title="Close chatbot"
+            />
+          </button>
+        </div>
+      </div>
+      <div class="chatbot-body" id="chatbot-messages"></div>
+      <form class="chatbot-input-row" id="chatbot-form">
+        <input
+          id="chatbot-input"
+          type="text"
+          placeholder="Type your message..."
+          autocomplete="off"
+          maxlength="400"
+        />
+        <button type="submit">Send</button>
+      </form>
     </aside>
 
     {# Modal for study information #}
@@ -522,6 +659,9 @@
           </div>
           <div class="modal-body" id="study-info-modal-body"></div>
           <div class="modal-footer" id="study-info-modal-footer">
+            <button class="btn btn-secondary" id="study-bibtex-btn">
+              <a id="study-bibtex-link">Download .bib</a>
+            </button>
             <button class="btn btn-secondary" id="similar-studies-btn">
               <a href="{{ url_for('similarity') }}">Find Similar Studies</a>
             </button>
@@ -534,6 +674,52 @@
               data-bs-dismiss="modal"
             >
               Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Study logger: participant-code entry modal #}
+    <div
+      class="modal fade"
+      id="study-logger-modal"
+      tabindex="-1"
+      aria-labelledby="slModalLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="slModalLabel">Start Recording</h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-2">Please enter your participant code:</p>
+            <input
+              type="text"
+              id="sl-code-input"
+              class="form-control"
+              placeholder="e.g. P01"
+              maxlength="20"
+              autocomplete="off"
+            />
+          </div>
+          <div class="modal-footer">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              data-bs-dismiss="modal"
+            >
+              Cancel
+            </button>
+            <button type="button" class="btn btn-primary" id="sl-confirm-btn">
+              Start Recording
             </button>
           </div>
         </div>
@@ -559,5 +745,14 @@
     ></script>
 
     {% block scripts %} {% endblock scripts %}
+    <script
+      type="module"
+      src="{{ url_for('static', filename='scripts/studyLogger.mjs') }}"
+    ></script>
+    <script>
+      document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+        new bootstrap.Tooltip(el);
+      });
+    </script>
   </body>
 </html>

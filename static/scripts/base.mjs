@@ -1,4 +1,12 @@
 import { convertToID, updateFilters, _dmCol, _dmOptions, _otCols, _otRareValues, _tokenSearchCols } from "./dataUtility.mjs";
+import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js";
+import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.es.mjs";
+
+// Render a markdown string to sanitized HTML for bot bubbles.
+// User messages are always inserted with .text() and never pass through here.
+function renderMarkdown(text) {
+  return DOMPurify.sanitize(marked.parse(text));
+}
 
 
 
@@ -59,23 +67,6 @@ $(document).ready(function () {
         ? $(element).prop("checked", true)
         : $(element).prop("checked", false);
     });
-
-    // Auto-add any newly introduced checkboxes that are not yet in session storage
-    // (e.g. the device model filter added after user's first visit).
-    // These default to checked so they don't silently hide rows.
-    let newFiltersAdded = false;
-    $(".value-filter").each((index, element) => {
-      const id = convertToID($(element).attr("id"));
-      if (!valueFilters.includes(id)) {
-        $(element).prop("checked", true);
-        valueFilters.push(id);
-        newFiltersAdded = true;
-      }
-    });
-    if (newFiltersAdded) {
-      filters.valueFilters = valueFilters;
-      updateFilters(filters);
-    }
 
     // Remove stale device model entries: exact device names stored by a previous
     // version of the filter (when Device Model was a regular checklist).  Any
@@ -380,6 +371,112 @@ $(document).ready(function () {
     // Trigger the change event only once for performance
     checkboxSelection.find(".value-filter").first().trigger("change");
   }
+
+  function welcome() {
+    const messages =
+      JSON.parse(window.sessionStorage.getItem("messages")) || [];
+    const welcomeMessage =
+      "Hi, I'm **EarBot** — your guide to the EarXplore database. Ask me how to find studies, what the filters do, or how to navigate the views.\n\nFor example:\n- *\"Show me studies about head gestures\"*\n- *\"How do I filter by sensor type?\"*\n- *\"Which papers co-authored by Michael Beigl?\"*";
+    messages.push({ sender: "bot", text: welcomeMessage });
+    window.sessionStorage.setItem("messages", JSON.stringify(messages));
+    $("#chatbot-messages").append(
+      $("<div>").addClass("message bot-message").html(renderMarkdown(welcomeMessage)),
+    );
+  }
+
+  function openChatbot() {
+    $("#chatbot-btn").attr("hidden", true);
+    $("#chatbot-panel")
+      .addClass("is-open")
+      .attr("aria-hidden", "false")
+      .removeAttr("inert");
+    $("#chatbot-overlay").addClass("is-open").attr("aria-hidden", "false");
+    $("#chatbot-input").trigger("focus");
+
+    // Load previous messages from session storage and display them in the chatbot
+    const messages =
+      JSON.parse(window.sessionStorage.getItem("messages")) || [];
+
+    // Clear the messages displayed in the chatbot before displaying the previous messages to avoid duplicates
+    $("#chatbot-messages").empty();
+
+    // If no previous messages, display a welcome message from the bot
+    if (messages.length === 0) {
+      welcome();
+    } else {
+      messages.forEach((message) => {
+        const messageClass =
+          message.sender === "user" ? "user-message" : "bot-message";
+        // Bot messages are rendered as sanitized markdown; user messages use
+        // .text() so their content is never interpreted as HTML.
+        const bubble = $("<div>").addClass(`message ${messageClass}`);
+        if (message.sender === "bot") {
+          bubble.html(renderMarkdown(message.text));
+        } else {
+          bubble.text(message.text);
+        }
+        $("#chatbot-messages").append(bubble);
+      });
+    }
+
+    // Scroll to the bottom of the chatbot messages
+    $("#chatbot-messages").scrollTop($("#chatbot-messages")[0].scrollHeight);
+  }
+
+  function resetChatbot() {
+    // Clear the messages from session storage
+    window.sessionStorage.removeItem("messages");
+
+    // Clear the messages displayed in the chatbot
+    $("#chatbot-messages").empty();
+
+    // Add a welcome message from the bot
+    welcome();
+
+    // Set focus to the input field
+    $("#chatbot-input").trigger("focus");
+  }
+
+  function closeChatbot() {
+    $("#chatbot-btn").removeAttr("hidden");
+    $("#chatbot-btn").trigger("focus");
+    $("#chatbot-panel")
+      .removeClass("is-open")
+      .attr("aria-hidden", "true")
+      .attr("inert", "");
+    $("#chatbot-overlay").removeClass("is-open").attr("aria-hidden", "true");
+  }
+
+  async function processLLMResponse(userInput, history = []) {
+    // Convert sessionStorage history to LLM message format
+    const llmHistory = history.map((msg) => ({
+      role: msg.sender === "user" ? "user" : "assistant",
+      content: msg.text,
+    }));
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ query: userInput, history: llmHistory }),
+      });
+      const data = await response.json();
+      // For known API errors (rate limit, config issues) the server returns a
+      // human-readable message in data.response — surface that directly instead
+      // of falling through to the generic catch message.
+      if (!response.ok || data.ok === false) {
+        return data.response || data.error || "An error occurred while processing your query.";
+      }
+      const botResponse = data.response || "No response from the server.";
+      console.log("LLM response data:", botResponse);
+      return botResponse;
+    } catch (error) {
+      console.error("Error processing LLM response:", error);
+      return "An error occurred while processing your query.";
+    }
+  }
+
     // Add event listener to each value filter to update the session storage
     $(".value-filter").on("change", function () {
       // Get the ID of the checkbox and convert it to a format suitable for storage
@@ -500,5 +597,103 @@ $(document).ready(function () {
 
   $("#study-info-modal").on("hidden.bs.modal", function () {
     window.sessionStorage.removeItem("modalID");
+  });
+
+  // ── Modal focus handling ───────────────────────────────────────────────────
+  // Bootstrap puts aria-hidden="true" on a closing modal, but it only restores
+  // focus for modals opened through data-bs-toggle. Every modal here is opened
+  // programmatically with .modal("show"), so focus stays on whatever was
+  // clicked inside it and ends up inside an aria-hidden subtree — which the
+  // browser reports as an aria-hidden/focus conflict. Remember what had focus
+  // before the modal opened, move focus out before it hides, and hand it back
+  // afterwards so keyboard users return to where they were.
+  let focusBeforeModal = null;
+
+  document.addEventListener("show.bs.modal", function () {
+    focusBeforeModal = document.activeElement;
+  });
+
+  document.addEventListener("hide.bs.modal", function (event) {
+    if (event.target.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  });
+
+  document.addEventListener("hidden.bs.modal", function () {
+    // A modal can hand straight over to another one (the connections modal
+    // opens study details), so only restore focus once nothing is left open.
+    // Elements re-rendered or removed while the modal was open are skipped.
+    const stillOpen = document.querySelector(".modal.show");
+    if (!stillOpen && focusBeforeModal?.isConnected) {
+      focusBeforeModal.focus();
+    }
+    focusBeforeModal = null;
+  });
+
+  $("#chatbot-btn").on("click", function () {
+    openChatbot();
+  });
+
+  $("#chatbot-close").on("click", function () {
+    closeChatbot();
+  });
+
+  // Click outside the panel closes it
+  $("#chatbot-overlay").on("click", function () {
+    closeChatbot();
+  });
+
+  $("#chatbot-reset").on("click", function () {
+    resetChatbot();
+  });
+
+  // Remove later
+  $("#chatbot-form").on("submit", async function (e) {
+    e.preventDefault();
+
+    // Push the user input to the messages array in session storage
+    const userInput = $("#chatbot-input").val();
+    if (userInput.trim() === "") {
+      return;
+    }
+    const messages =
+      JSON.parse(window.sessionStorage.getItem("messages")) || [];
+    messages.push({ sender: "user", text: userInput });
+
+    // Display the user message in the chatbot
+    const userBubble = $("<div>")
+      .addClass("message user-message")
+      .text(userInput);
+    $("#chatbot-messages").append(userBubble);
+
+    // Clear the input field
+    $("#chatbot-input").val("");
+
+    // Display a thinking bubble while waiting for the bot response
+    const thinkingBubble = $("<div>")
+      .addClass("message bot-message bot-thinking")
+      .append("<span></span><span></span><span></span>");
+    $("#chatbot-messages").append(thinkingBubble);
+    $("#chatbot-messages").scrollTop($("#chatbot-messages")[0].scrollHeight);
+
+    // Process the user query and get the bot response
+    // Pass all messages before the current one as conversation history
+    const botResponse = await processLLMResponse(userInput, messages.slice(0, -1));
+
+    // Remove the thinking bubble
+    thinkingBubble.remove();
+
+    // Display the bot response in the chatbot
+    const botBubble = $("<div>")
+      .addClass("message bot-message")
+      .html(renderMarkdown(botResponse));
+    $("#chatbot-messages").append(botBubble);
+
+    // Push the bot response to the messages array in session storage
+    messages.push({ sender: "bot", text: botResponse });
+    window.sessionStorage.setItem("messages", JSON.stringify(messages));
+
+    // Scroll to the top of the last user message
+    userBubble[0].scrollIntoView({ behavior: "smooth", block: "start" });
   });
 });

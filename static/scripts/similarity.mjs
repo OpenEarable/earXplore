@@ -6,6 +6,7 @@ import {
   data,
   performanceColumns,
   escapeHtml,
+  makeTableSortable,
 } from "./dataUtility.mjs";
 import {
   createLegend,
@@ -30,10 +31,8 @@ $(document).ready(function () {
   const infoCirclePath = $("#graphContainer").data("info-circle-path");
   
   // Define some texts for the tooltips
-  const abstractTooltip =
-    "This visualization shows semantic similarity between paper abstracts. Similarities were calculated using Google Gemini embeddings (gemini-embedding-exp-03-07) with cosine similarity and then z-standardized. Values above 0 indicate above-average similarity (0=mean, 1=one standard deviation above mean). Higher thresholds show only the most similar papers.";
-  const databaseTooltip =
-    "This visualization shows similarity between studies based on features extracted from the database. Features were normalized and similarity was calculated based on their values.";
+  const thresholdTooltip =
+    "Use the slider to set the minimum similarity required to show a connection between two studies. Higher values reduce visual clutter and highlight only the most similar pairs.";
   
   const abstractStudyIDs = similarityData["abstract_study_ids"];
   const abstractMatrix = similarityData["abstract_matrix"];
@@ -46,10 +45,14 @@ $(document).ready(function () {
   $(`input[value='${similarityType}']`).prop("checked", true);
   
   // Add tooltip text based on the selected similarity type
-  $("#thresholdInfoIcon").attr(
-    "title",
-    similarityType === "abstract" ? abstractTooltip : databaseTooltip
-  );
+  function updateThresholdTooltip(text) {
+    const el = document.getElementById("thresholdInfoIcon");
+    el.setAttribute("title", text);
+    const existing = bootstrap.Tooltip.getInstance(el);
+    if (existing) existing.dispose();
+    new bootstrap.Tooltip(el);
+  }
+  updateThresholdTooltip(thresholdTooltip);
   
   // Populate the color nodes dropdown using data[0] key order so performance
   // columns appear at their natural position (not always at the bottom).
@@ -173,7 +176,7 @@ $(document).ready(function () {
     const connectionsHTML = `
       <h5 class="mb-3">Study Network</h5>
       <div class="table-responsive">
-        <table class="table table-striped">
+        <table class="table table-striped network-table">
           ${colGroupHTML}
           <thead>
             <tr>
@@ -223,7 +226,10 @@ $(document).ready(function () {
     $("#connectionsContainer").html(sourceHTML);
     $("#connectionsContainer").append(connectionsHTML);
     $("#connectionsContainer").append(totalConnectionsHTML);
-  
+
+    // Make the network table sortable — not the single-row Selected Study table
+    makeTableSortable($("#connectionsContainer .network-table"));
+
     // Show the modal
     $("#connectionsModal").modal("show");
   }
@@ -243,7 +249,7 @@ $(document).ready(function () {
   */
   // Generate graph data from the similarity matrix, create links based on the threshold, and return sorted nodes, links and the color scale
   function generateGraphData(threshold) {
-    const { studyIDs, similarityMatrix } = getCurrentSimilarityData();
+    const { studyIDs, allStudyIDs, similarityMatrix } = getCurrentSimilarityData();
     const links = [];
   
     // Sort the nodes by category if a category is selected
@@ -258,8 +264,10 @@ $(document).ready(function () {
         const nodeA = sortedNodes[i];
         const nodeB = sortedNodes[j];
   
+        const idxA = allStudyIDs.indexOf(nodeA);
+        const idxB = allStudyIDs.indexOf(nodeB);
         const similarity =
-          similarityMatrix[parseInt(nodeA) - 1][parseInt(nodeB) - 1];
+          similarityMatrix[idxA][idxB];
         if (similarity && similarity >= threshold) {
           links.push({
             sourceID: nodeA,
@@ -284,12 +292,14 @@ $(document).ready(function () {
     if (similarityType === "abstract") {
       return {
         studyIDs: abstractStudyIDs.filter((id) => activeDataIDs.includes(id)),
+        allStudyIDs: abstractStudyIDs,
         similarityMatrix: abstractMatrix,
       };
     } else {
       // Default to "database" for any unrecognised value of similarityType
       return {
         studyIDs: databaseStudyIDs.filter((id) => activeDataIDs.includes(id)),
+        allStudyIDs: databaseStudyIDs,
         similarityMatrix: databaseMatrix,
       };
     }
@@ -876,11 +886,6 @@ $(document).ready(function () {
     similarityType = $(this).val();
     window.sessionStorage.setItem("similarityType", similarityType);
 
-    // Update the tooltip text based on the selected similarity type
-    $("#thresholdInfoIcon").attr(
-      "title",
-      similarityType === "abstract" ? abstractTooltip : databaseTooltip
-    );
     drawGraph(similarityThreshold); // Redraw the graph with the new similarity type
   });
 
@@ -920,6 +925,13 @@ $(document).ready(function () {
   });
 
   $("#connectionsModal").on("hidden.bs.modal", function () {
-    window.sessionStorage.removeItem("modalID");
+    // An info-circle in this modal hides it and immediately opens the study
+    // modal, which takes ownership of modalID so that "Find Similar Studies"
+    // can read it. This handler fires after that fade finishes, so clearing
+    // unconditionally would wipe the id the study modal just stored. The study
+    // modal does its own cleanup when it closes (see base.mjs).
+    if (!$("#study-info-modal").hasClass("show")) {
+      window.sessionStorage.removeItem("modalID");
+    }
   });
 });

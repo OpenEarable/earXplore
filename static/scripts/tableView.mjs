@@ -1,4 +1,4 @@
-import { data, showStudyModal, filterData, escapeHtml } from "./dataUtility.mjs";
+import { data, showStudyModal, filterData, escapeHtml, downloadBibtex } from "./dataUtility.mjs";
 
 $(document).ready(function () {
   const table = $("#table");
@@ -12,6 +12,11 @@ $(document).ready(function () {
   categories.push("Study Link", "Authors");
   const infoCirclePath = table.data("info-circle-path");
   
+  // The column the table is sorted by. categoryOrder below holds the direction
+  // per column, but without remembering which column is active, every re-render
+  // that is not a header click would fall back to the data's own ID order.
+  let activeSortCategory = window.sessionStorage.getItem("sortCategory") || null;
+
   let categoryOrder =
     JSON.parse(window.sessionStorage.getItem("sortByCategory")) || null;
   if (!categoryOrder) {
@@ -26,7 +31,7 @@ $(document).ready(function () {
     );
   }
   
-  function showTableData(filters, sortCategory) {
+  function showTableData(filters, sortCategory = activeSortCategory) {
     const activeData = filterData(filters);
     const categoryFilters = filters.categoryFilters.sort(
       (a, b) => categories.indexOf(a) - categories.indexOf(b)
@@ -206,6 +211,10 @@ $(document).ready(function () {
       JSON.stringify(categoryOrder)
     );
 
+    // Remember the column so filter and column-toggle re-renders keep this order
+    activeSortCategory = sortCategory;
+    window.sessionStorage.setItem("sortCategory", sortCategory);
+
     // Show the table data with the new sorting order
     showTableData(filters, sortCategory);
   });
@@ -220,5 +229,15 @@ $(document).ready(function () {
   // Add event listener to the download full dataset button
   $("#downloadFullCsv").on("click", function () {
     downloadCsv(data, "full_data.csv");
+  });
+
+  // Add event listeners to the BibTeX download buttons
+  $("#downloadFilteredBibtex").on("click", function () {
+    const filters = JSON.parse(window.sessionStorage.getItem("filters"));
+    downloadBibtex(filterData(filters));
+  });
+
+  $("#downloadFullBibtex").on("click", function () {
+    downloadBibtex();
   });
 });
