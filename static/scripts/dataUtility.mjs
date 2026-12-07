@@ -813,11 +813,11 @@ function showStudyModal(studyID) {
   $(`#study-info-modal-body`).html(infoHTML.join("<br />"));
 
   // Add link to the study in the modal body
-  $("#study-link").attr("href", entry["Study Link"]);
+  $("#study-link-btn").attr("href", entry["Study Link"]);
 
   // Point the BibTeX button at this one study — the response is served as an
   // attachment, so the link downloads instead of navigating
-  $("#study-bibtex-link").attr(
+  $("#study-bibtex-btn").attr(
     "href",
     `/export_bibtex?ids=${encodeURIComponent(studyID)}`
   );
@@ -983,7 +983,7 @@ function studyTableHTML(entries, { lastColumn = null, className = "" } = {}) {
   const rows = entries.map((entry, index) => {
     const id = escapeHtml(entry["ID"]);
     const cells = STUDY_TABLE_COLUMNS.map((column) => `<td>${escapeHtml(entry[column])}</td>`).join("");
-    return `<tr><td><img class="info-circle" src="${infoCirclePath}" alt="Details of study ${id}" title="Details of study ${id}" data-id="${id}"></td>${cells}${lastColumn ? lastColumn.cell(entry, index) : ""}</tr>`;
+    return `<tr><td><img class="info-circle" role="button" tabindex="0" src="${infoCirclePath}" alt="Details of study ${id}" title="Details of study ${id}" data-id="${id}"></td>${cells}${lastColumn ? lastColumn.cell(entry, index) : ""}</tr>`;
   });
   const classes = ["table", "table-striped", "study-table", lastColumn ? "with-last-column" : "", className].filter(Boolean).join(" ");
   return `

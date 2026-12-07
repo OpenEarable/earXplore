@@ -19,13 +19,14 @@ This repository contains the dataset, the Flask web application and the scripts 
 4. [Repository Structure](#repository-structure)
 5. [Running EarXplore Locally](#running-earxplore-locally)
 6. [Environment Variables (.env)](#environment-variables-env)
-7. [Configuration via YAML](#configuration-via-yaml)
-8. [Dataset and File Conventions](#dataset-and-file-conventions)
-9. [Recomputing Similarity and Connection Data](#recomputing-similarity-and-connection-data)
-10. [Contributing](#contributing)
-11. [Reusing EarXplore for Other Domains](#reusing-earxplore-for-other-domains)
-12. [Usage Walkthrough](#usage-walkthrough)
-13. [License, Acknowledgments and Contact](#license-acknowledgments-and-contact)
+7. [Deploying EarXplore](#deploying-earxplore)
+8. [Configuration via YAML](#configuration-via-yaml)
+9. [Dataset and File Conventions](#dataset-and-file-conventions)
+10. [Recomputing Similarity and Connection Data](#recomputing-similarity-and-connection-data)
+11. [Contributing](#contributing)
+12. [Reusing EarXplore for Other Domains](#reusing-earxplore-for-other-domains)
+13. [Usage Walkthrough](#usage-walkthrough)
+14. [License, Acknowledgments and Contact](#license-acknowledgments-and-contact)
 
 ---
 
@@ -152,7 +153,7 @@ earXplore/
 
 ## Running EarXplore Locally
 
-Requires **Python 3.11+**.
+Requires **Python 3.11+** (tested with 3.13). `requirements.txt` pins every package to the version tested.
 
 1. Create and activate a virtual environment.
 
@@ -201,7 +202,7 @@ BEHIND_PROXY=false
 ```
 
 - `SECRET_KEY`: needed for stable CSRF protection and sessions. Without it, a random key is generated on every start.
-- `BEHIND_PROXY=true`: enables `ProxyFix`, so that rate limiting uses the client IP behind a reverse proxy.
+- `BEHIND_PROXY=true`: only behind a reverse proxy. Enables `ProxyFix`, so that the app takes the visitor's IP address (for the rate limit) and protocol from the proxy's headers; see [Deploying EarXplore](#deploying-earxplore).
 
 ### Mail (Add Study / Report Mistake forms)
 
@@ -229,7 +230,7 @@ LLM_MODEL="your-model-name"
 
 The endpoint must accept OpenAI-style chat-completions requests (`POST` with `Authorization: Bearer <key>`, a `messages` array, `model`, `max_tokens`, ...). It may return either `choices[0].message.content` or a plain `response`/`reply` field. This works with OpenAI, Azure OpenAI, Mistral, Groq, university API gateways and other OpenAI-compatible providers.
 
-The app sends no system prompt, only the user's question and up to the last ten messages of the conversation. The instructions that make the model act as EarBot therefore have to be configured on the provider side (e.g., as a custom model or assistant). Requests are limited to 20 per day per IP address and 400 characters per message. If the variables are missing, `/api/chat` returns a configuration message instead of failing.
+The app sends no system prompt, only the user's question and up to the last ten messages of the conversation. The instructions that make the model act as EarBot therefore have to be configured on the provider side (e.g., as a custom model or assistant). Requests are limited to 20 per day per IP address and 400 characters per message. If the variables are missing or the provider fails, EarBot answers that it is unavailable, and the cause is written to the server log.
 
 ### Similarity recomputation
 
@@ -238,6 +239,33 @@ GEMINI_API_KEY="your-gemini-api-key"
 ```
 
 Used by the update script and the notebook that create the abstract embeddings.
+
+---
+
+## Deploying EarXplore
+
+`python app.py` starts Flask's built-in development server, which is meant for local use. On a public server, run the app with a production WSGI server, usually behind a reverse proxy (such as nginx or Apache) that handles HTTPS. Whatever the setup, check the following:
+
+- **WSGI server.** For example [Gunicorn](https://gunicorn.org/) on Linux (`gunicorn --bind 127.0.0.1:8000 app:app`) or [Waitress](https://docs.pylonsproject.org/projects/waitress/), which also runs on Windows (`waitress-serve --listen=127.0.0.1:8000 app:app`). Neither is in `requirements.txt`; install the one you use. Port 888 and `FLASK_DEBUG` apply only to `python app.py`.
+- **`SECRET_KEY` is set** in `.env`. Without it, every worker process generates its own key, so a form can fail its CSRF check when another worker receives it, and every restart invalidates the forms that are open in a browser.
+- **Debug mode stays off.** Never run `python app.py` with `FLASK_DEBUG=true` on a public server: its interactive debugger can execute code.
+- **Workers and the chatbot limit.** The limit of 20 chatbot requests per day per IP address is counted in the memory of each worker process and resets on restart, so with several workers a visitor can make up to 20 requests per worker. For a strict limit, run a single worker with threads (e.g. `gunicorn --workers 1 --threads 8 ...`), or point `storage_uri` in `app.py` at a shared store such as Redis.
+- **Behind a reverse proxy, `BEHIND_PROXY=true`.** The app then reads the visitor's IP address and protocol from the `X-Forwarded-For` and `X-Forwarded-Proto` headers, trusting exactly one proxy. Without it, all visitors share one chatbot limit, because the app only sees the proxy's address. Do not set it if the app can also be reached without the proxy, as visitors could then fake their IP address. The proxy has to send these headers and the original `Host`, from which absolute URLs such as the link preview image are built. In nginx:
+
+  ```nginx
+  location / {
+      proxy_pass http://127.0.0.1:8000;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+  }
+  ```
+
+- **Compression.** Every page carries the whole database (about 0.8 MB, the Similarity View about 1.3 MB), which gzip shrinks to a fifth or less. The app does not compress its responses, so let the proxy do it; in nginx, `gzip on;` compresses the pages, and `gzip_types text/css application/javascript;` adds the stylesheets and scripts.
+- **Link preview image (optional).** A 1200×630 PNG at `static/images/og-image.png` is announced to link previews (`og:image`) as soon as the file exists.
+- **Updates.** The app rereads the configuration and the data files as soon as they change, so new data needs no restart; changed code does.
+
+The app writes no files while it runs.
 
 ---
 

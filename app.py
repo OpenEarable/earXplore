@@ -111,10 +111,12 @@ csrf = CSRFProtect(app)
 # Rate limiter — IP-based, no cookies or user tracking required.
 # When running behind a reverse proxy (e.g. nginx), set BEHIND_PROXY=true in
 # the server .env so the real client IP is read from X-Forwarded-For instead
-# of always seeing 127.0.0.1, which would make the limit shared across all users.
+# of always seeing 127.0.0.1, which would make the limit shared across all users,
+# and the protocol from X-Forwarded-Proto, so absolute URLs (the link preview
+# image) use https. Trusts exactly one proxy in front of the app.
 if os.getenv("BEHIND_PROXY", "false").lower() == "true":
     from werkzeug.middleware.proxy_fix import ProxyFix
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 limiter = Limiter(
     app=app,
@@ -1147,6 +1149,11 @@ def chat():
         return jsonify(
             {"ok": False, "response": "The LLM request timed out. Please try again."}
         ), 200
+
+    except requests.HTTPError as e:
+        # The provider's answer usually names the cause, e.g. an unknown model
+        app.logger.error(f"The LLM provider answered {e.response.status_code}: {e.response.text[:500]}")
+        return jsonify({"ok": False, "response": CHAT_UNAVAILABLE}), 200
 
     except Exception:
         # The exception text can name the provider's URL, so it stays in the log

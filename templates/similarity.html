@@ -16,8 +16,9 @@
           src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
           alt="Information about similarity types"
           class="question-circle"
+          tabindex="0"
           data-bs-toggle="tooltip"
-          title="Two modes are available: Database Similarity is computed from the 32 structured study criteria. Abstract Similarity uses Gemini text embeddings of study abstracts to capture their semantic relatedness. Both scores are z-standardized for comparability."
+          title="Two modes are available: Database Similarity is computed from the 33 structured study criteria. Abstract Similarity uses Gemini text embeddings of study abstracts to capture their semantic relatedness. Both scores are z-standardized for comparability."
         />
       </div>
       <div class="btn-group" role="group">
@@ -53,6 +54,7 @@
           src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
           alt="Explanation"
           id="thresholdInfoIcon"
+          tabindex="0"
         />
       </div>
       <div id="thresholdSlider">{# Insert slider here #}</div>

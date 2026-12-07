@@ -1,11 +1,10 @@
 import { convertToID, updateFilters, getFilters, _otCols, _otRareValues, _tokenSearchCols } from "./dataUtility.mjs";
-import { marked } from "https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js";
-import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.es.mjs";
 
 // Render a markdown string to sanitized HTML for bot bubbles.
 // User messages are always inserted with .text() and never pass through here.
+// marked and DOMPurify are loaded as pinned scripts with integrity hashes in base.html.
 function renderMarkdown(text) {
-  return DOMPurify.sanitize(marked.parse(text));
+  return window.DOMPurify.sanitize(window.marked.parse(text));
 }
 
 
@@ -562,6 +561,15 @@ $(document).ready(function () {
 
   $("#study-info-modal").on("hidden.bs.modal", function () {
     window.sessionStorage.removeItem("modalID");
+  });
+
+  // The info icons that open a study are images with role="button": Enter and
+  // Space open them like a click
+  $(document).on("keydown", '.info-circle[role="button"]', function (event) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      this.click();
+    }
   });
 
   // ── Modal focus handling ───────────────────────────────────────────────────

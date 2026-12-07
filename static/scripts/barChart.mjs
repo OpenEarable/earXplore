@@ -169,7 +169,7 @@ $(document).ready(function () {
     chartTitleElement.className = "chart-title";
     chartTitleElement.innerHTML = `
       <h5>${escapeHtml(chartTitle)}</h5>
-      <img src="${questionCirclePath}" class="question-circle" data-bs-toggle="tooltip" title="${escapeHtml(explanations[category])}" alt="Explanation">
+      <img src="${questionCirclePath}" class="question-circle" tabindex="0" data-bs-toggle="tooltip" title="${escapeHtml(explanations[category])}" alt="Explanation">
     `;
     new bootstrap.Tooltip(chartTitleElement.querySelector('img'));
   

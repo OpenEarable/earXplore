@@ -44,7 +44,25 @@
       crossorigin="anonymous"
       defer
     ></script>
-    <script src="https://cdn.jsdelivr.net/npm/d3@7" defer></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"
+      integrity="sha384-LxfWGZyh6PaLjBRPf7NWiEYs9Mn0UQ6ZmqbLLZhxlOBBNWF2a2K0Pfc5efkrNnhQ"
+      crossorigin="anonymous"
+      defer
+    ></script>
+    {# Render and sanitise the chatbot's markdown replies (base.mjs) #}
+    <script
+      src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"
+      integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+"
+      crossorigin="anonymous"
+      defer
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"
+      integrity="sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV"
+      crossorigin="anonymous"
+      defer
+    ></script>
 
     {# Dynamic Section #} {% block head %}
     <title>
@@ -148,7 +166,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/table_chart_icon.svg') }}"
-                  alt=""
+                  alt="Tabular Overview"
                 />
               </div>
             </a>
@@ -158,7 +176,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/bar_chart_icon.svg') }}"
-                  alt=""
+                  alt="Distribution Charts"
                 />
               </div>
             </a>
@@ -168,7 +186,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/similarity_icon.svg') }}"
-                  alt=""
+                  alt="Study Similarity"
                 />
               </div>
             </a>
@@ -178,7 +196,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/timeline_icon.svg') }}"
-                  alt=""
+                  alt="Study Timeline"
                 />
               </div>
             </a>
@@ -200,25 +218,21 @@
             <span class="navbar-text sl-label">Start Recording Usage</span>
           </button>
           {% endif %}
-          <a href="{{ url_for('add_study')}}">
-            <button class="add-study-button">
-              <span class="navbar-text"> Add study or report mistake! </span>
-              <img
-                src="{{ url_for('static', filename='images/add_study_icon.svg')}}"
-                alt=""
-                class="navbar-icon"
-              />
-            </button>
+          <a class="add-study-button" href="{{ url_for('add_study')}}">
+            <span class="navbar-text"> Add study or report mistake! </span>
+            <img
+              src="{{ url_for('static', filename='images/add_study_icon.svg')}}"
+              alt="Add study or report mistake"
+              class="navbar-icon"
+            />
           </a>
-          <a href="https://arxiv.org/abs/2507.20656" target="_blank">
-            <button class="add-study-button">
-              <span class="navbar-text"> EarXplore Paper </span>
-              <img
-                src="{{ url_for('static', filename='images/paper_icon.svg')}}"
-                alt=""
-                class="navbar-icon"
-              />
-            </button>
+          <a class="add-study-button" href="https://arxiv.org/abs/2507.20656" target="_blank" rel="noopener">
+            <span class="navbar-text"> EarXplore Paper </span>
+            <img
+              src="{{ url_for('static', filename='images/paper_icon.svg')}}"
+              alt="EarXplore Paper"
+              class="navbar-icon"
+            />
           </a>
         </div>
       </header>
@@ -318,6 +332,7 @@
                 src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                 alt="Explanation"
                 class="question-circle"
+                tabindex="0"
                 data-bs-toggle="tooltip"
                 title="{{ slider.explanation }}"
               />
@@ -350,6 +365,7 @@
                   src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                   alt="Explanation"
                   class="question-circle"
+                tabindex="0"
                   data-bs-toggle="tooltip"
                   title="{{ category.explanation }}"
                 />
@@ -422,6 +438,7 @@
                   src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                   alt="Explanation"
                   class="question-circle"
+                tabindex="0"
                   data-bs-toggle="tooltip"
                   title="{{ ts.explanation }}"
                 />
@@ -470,6 +487,7 @@
                 src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
                 alt="Explanation"
                 class="question-circle"
+                tabindex="0"
                 data-bs-toggle="tooltip"
                 title="{{ panel.performance_block.slider.explanation }}"
               />
@@ -546,6 +564,7 @@
               src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
               alt="Explanation"
               class="question-circle"
+                tabindex="0"
               data-bs-toggle="tooltip"
               title="{{ panel.device_model_block.explanation }}"
             />{% endif %}<br />
@@ -649,15 +668,10 @@
           </div>
           <div class="modal-body" id="study-info-modal-body"></div>
           <div class="modal-footer" id="study-info-modal-footer">
-            <button class="btn btn-secondary" id="study-bibtex-btn">
-              <a id="study-bibtex-link">Download .bib</a>
-            </button>
-            <button class="btn btn-secondary" id="similar-studies-btn">
-              <a href="{{ url_for('similarity') }}">Find Similar Studies</a>
-            </button>
-            <button type="button" id="study-link-btn">
-              <a id="study-link" target="_blank">Open Paper</a>
-            </button>
+            {# Links styled as buttons; dataUtility.mjs sets the two hrefs per study #}
+            <a class="btn btn-secondary" id="study-bibtex-btn">Download .bib</a>
+            <a class="btn btn-secondary" id="similar-studies-btn" href="{{ url_for('similarity') }}">Find Similar Studies</a>
+            <a class="btn" id="study-link-btn" target="_blank" rel="noopener">Open Paper</a>
             <button
               type="button"
               class="btn btn-secondary"

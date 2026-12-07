@@ -115,7 +115,7 @@ $(document).ready(function () {
                   const link = entry["Study Link"];
   
                   if (category === "INFO") {
-                    return `<td class="centered-cell"><img class="info-circle" src="${infoCirclePath}" alt="Details of study ${escapeHtml(id)}" title="Details of study ${escapeHtml(id)}" data-id="${escapeHtml(id)}"></td>`;
+                    return `<td class="centered-cell"><img class="info-circle" role="button" tabindex="0" src="${infoCirclePath}" alt="Details of study ${escapeHtml(id)}" title="Details of study ${escapeHtml(id)}" data-id="${escapeHtml(id)}"></td>`;
                   } else if (category === "Study Link") {
                     return `<td class="left-cell"><a href="${escapeHtml(link)}" target="_blank"><button class="btn-link">Link!</button></a></td>`;
                   } else {

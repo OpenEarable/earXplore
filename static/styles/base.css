@@ -180,8 +180,10 @@ h3 {
   display: none;
 }
 
-/* Buttons */
-.add-study-button {
+/* Buttons (the header links look like this too; a.…:link beats the link rule below) */
+.add-study-button,
+a.add-study-button:link,
+a.add-study-button:visited {
   color: var(--color-accent);
   background-color: white;
   border: none;
@@ -246,8 +248,13 @@ h3 {
 }
 
 #study-info-modal-body,
-#study-info-modal-footer button {
+#study-info-modal-footer .btn {
   font-size: var(--font-bg);
+}
+
+/* The footer's links styled as buttons keep the buttons' white text */
+#study-info-modal-footer a.btn {
+  color: white;
 }
 
 .study-info-panel-header:not(:first-child) {
@@ -277,7 +284,6 @@ h3 {
 }
 
 #study-link-btn:hover,
-#study-link:hover,
 #similar-studies-btn:hover,
 #study-bibtex-btn:hover {
   opacity: 0.6;
