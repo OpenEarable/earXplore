@@ -66,6 +66,8 @@
     data-token-search-columns="{{ token_search_columns }}"
     data-token-search-options="{{ token_search_options }}"
     data-special-orders="{{ special_orders }}"
+    data-info-circle-path="{{ url_for('static', filename='images/info-circle.svg') }}"
+    data-question-circle-path="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
   >
     {# Success Message Alert #} {% if success_message %}
     <div
@@ -120,7 +122,7 @@
             <img
               id="open-earable-logo"
               src="{{ url_for('static', filename='images/OE_Logo_black_RGB.png') }}"
-              alt="Open Earable Logo"
+              alt="OpenEarable"
               tabindex="-1"
             />
           </a>
@@ -144,7 +146,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/table_chart_icon.svg') }}"
-                  alt="Table Icon"
+                  alt=""
                 />
               </div>
             </a>
@@ -154,7 +156,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/bar_chart_icon.svg') }}"
-                  alt="Chart Icon"
+                  alt=""
                 />
               </div>
             </a>
@@ -164,7 +166,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/similarity_icon.svg') }}"
-                  alt="Similarity Icon"
+                  alt=""
                 />
               </div>
             </a>
@@ -174,7 +176,7 @@
                 <img
                   class="navbar-icon"
                   src="{{ url_for('static', filename='images/timeline_icon.svg') }}"
-                  alt="Timeline Icon"
+                  alt=""
                 />
               </div>
             </a>
@@ -201,7 +203,7 @@
               <span class="navbar-text"> Add study or report mistake! </span>
               <img
                 src="{{ url_for('static', filename='images/add_study_icon.svg')}}"
-                alt="Add Study Icon"
+                alt=""
                 class="navbar-icon"
               />
             </button>
@@ -211,7 +213,7 @@
               <span class="navbar-text"> EarXplore Paper </span>
               <img
                 src="{{ url_for('static', filename='images/paper_icon.svg')}}"
-                alt="Paper Icon"
+                alt=""
                 class="navbar-icon"
               />
             </button>
@@ -223,7 +225,7 @@
         <div id="visualization-warning">
           <img
             src="{{ url_for('static', filename='images/danger_icon.svg')}}"
-            alt="Danger Icon"
+            alt=""
           />
           <span
             >Warning: This visualization is optimized for larger screens and may
@@ -236,7 +238,7 @@
             <img
               id="filter-icon"
               src="{{ url_for('static', filename='images/filter-icon.svg')}}"
-              alt="Filter Icon"
+              alt=""
               class="navbar-icon"
             />
           </button>
@@ -268,7 +270,7 @@
           <img
             id="close-icon"
             src="{{ url_for('static', filename='images/close-icon.svg')}}"
-            alt="Close Icon"
+            alt="Close the sidebar"
           />
         </button>
       </div>
@@ -312,7 +314,7 @@
             <span class="ms-1">
               <img
                 src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-                alt="Question Mark Icon within a circle"
+                alt="Explanation"
                 class="question-circle"
                 data-bs-toggle="tooltip"
                 title="{{ slider.explanation }}"
@@ -344,7 +346,7 @@
                 {% if category.explanation is not none %}
                 <img
                   src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-                  alt="Question Mark Icon within a circle"
+                  alt="Explanation"
                   class="question-circle"
                   data-bs-toggle="tooltip"
                   title="{{ category.explanation }}"
@@ -416,7 +418,7 @@
                 {% if ts.explanation %}
                 <img
                   src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-                  alt="Question Mark Icon within a circle"
+                  alt="Explanation"
                   class="question-circle"
                   data-bs-toggle="tooltip"
                   title="{{ ts.explanation }}"
@@ -464,7 +466,7 @@
             <span class="ms-1">
               <img
                 src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-                alt="Question Mark Icon within a circle"
+                alt="Explanation"
                 class="question-circle"
                 data-bs-toggle="tooltip"
                 title="{{ panel.performance_block.slider.explanation }}"
@@ -540,7 +542,7 @@
             panel.device_model_block.explanation %}
             <img
               src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-              alt="Question Mark Icon within a circle"
+              alt="Explanation"
               class="question-circle"
               data-bs-toggle="tooltip"
               title="{{ panel.device_model_block.explanation }}"
@@ -573,7 +575,7 @@
     <button id="chatbot-btn" aria-label="Open chatbot" title="Chat">
       <img
         src="{{ url_for('static', filename='images/helper-icon.svg') }}"
-        alt="Chatbot Icon"
+        alt=""
         title="Talk to website assistant"
       />
     </button>
@@ -596,14 +598,14 @@
           <button id="chatbot-reset" aria-label="Reset chatbot">
             <img
               src="{{ url_for('static', filename='images/refresh-icon.svg') }}"
-              alt="Reset Icon"
+              alt=""
               title="Refresh conversation"
             />
           </button>
           <button id="chatbot-close" aria-label="Close chatbot">
             <img
               src="{{ url_for('static', filename='images/close-icon.svg') }}"
-              alt="Close Icon"
+              alt=""
               title="Close chatbot"
             />
           </button>

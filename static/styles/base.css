@@ -785,4 +785,63 @@ a:visited {
   color: inherit;
   opacity: 1;
 }
+
+/* Study tables in the pop-ups of the Graphical, Similarity and Timeline Views (studyTableHTML) */
+.study-table th,
+.study-table td {
+  vertical-align: middle;
+}
+
+.study-table td:first-child {
+  text-align: center;
+}
+
+/* Tables with a last column (Similarity, Timeline) get fixed column widths, so the
+   Selected Study table lines up with the network table below it */
+.study-table.with-last-column th:nth-child(1) { width: 3%; }
+.study-table.with-last-column th:nth-child(2) { width: 5%; }
+.study-table.with-last-column th:nth-child(3) { width: 17%; }
+.study-table.with-last-column th:nth-child(4) { width: 8%; }
+.study-table.with-last-column th:nth-child(5) { width: 15%; }
+.study-table.with-last-column th:nth-child(6) { width: 12%; }
+.study-table.with-last-column th:nth-child(7) { width: 18%; }
+.study-table.with-last-column th:nth-child(8) { width: 10%; }
+
+/* Graph legend of the Similarity and Timeline Views (createLegend) */
+#legend {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 2;
+  font-size: var(--font-md);
+}
+
+#legend h4 {
+  font-size: var(--font-xl);
+}
+
+#legendNote {
+  font-style: italic;
+  font-size: var(--font-sm);
+  margin-bottom: 0.5em;
+}
+
+#legendItems {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  width: 100%;
+  gap: 1em;
+}
+
+.legendItem {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+}
+
+.legendBox {
+  width: 0.8em;
+  height: 0.8em;
+}
 /* ─────────────────────────────────────────────────────────────────────────── */

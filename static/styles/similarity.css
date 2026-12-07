@@ -83,36 +83,10 @@
 }
 
 /* Graph Styles */
-#legend {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex-shrink: 2;
-  font-size: var(--font-md);
-}
-
-#legend h4 {
-  font-size: var(--font-xl);
-}
-
-#legendNote {
-  font-style: italic;
-  font-size: var(--font-sm);
-  margin-bottom: 0.5em;
-}
-
-#legendItems {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-evenly;
-  width: 100%;
-  gap: 1em;
-}
-
-.legendItem {
-  display: flex;
-  gap: 0.5em;
-  align-items: center;
+/* The axis labels open the study */
+#graphContainer .tick {
+  cursor: pointer;
+  user-select: none;
 }
 
 .node {

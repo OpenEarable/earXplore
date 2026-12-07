@@ -5,9 +5,9 @@ import {
   sortNodesByCategory,
   data,
   performanceColumns,
-  escapeHtml,
   makeTableSortable,
   getFilters,
+  studyTableHTML,
 } from "./dataUtility.mjs";
 import {
   createLegend,
@@ -29,7 +29,6 @@ $(document).ready(function () {
   const excluded_categories = $("#categoryDropdownContainer").data(
     "excluded-categories"
   );
-  const infoCirclePath = $("#graphContainer").data("info-circle-path");
   
   // Define some texts for the tooltips
   const thresholdTooltip =
@@ -127,97 +126,29 @@ $(document).ready(function () {
     // Sort connected nodes by similarity
     connectedNodes.sort((a, b) => b.similarity - a.similarity);
   
-    const colGroupHTML = `
-      <colgroup>
-        <col style="width: 3%;">  <!-- Info icon column -->
-        <col style="width: 5%;"> <!-- ID column -->
-        <col style="width: 17%;"> <!-- Authors column -->
-        <col style="width: 8%;">  <!-- Year column -->
-        <col style="width: 15%;"> <!-- Location column -->
-        <col style="width: 12%;"> <!-- Body Part column -->
-        <col style="width: 18%;"> <!-- Gesture column -->
-        <col style="width: 10%;"> <!-- Empty column for alignment -->
-      </colgroup>
-      `;
-  
-    // Populate the connections container with information about the selected study
+    // The selected study, with an empty last column so it lines up with the network table
     const sourceHTML = `
       <h5 class="mb-3">Selected Study</h5>
-      <div class="table-responsive mb-4">
-        <table class="table table-striped">
-          ${colGroupHTML}
-          <thead>
-            <tr>
-              <th></th>
-              <th>ID</th>
-              <th>Main Author</th>
-              <th>Year</th>
-              <th>Location</th>
-              <th>Input Body Part</th>
-              <th>Gesture</th>
-              <th></th> <!-- Empty column for alignment -->
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="selected-study-row">
-              <td><img src="${infoCirclePath}" alt="Info cirle for this row" title="Information about this row" data-id="${escapeHtml(nodeData["ID"])}" class="info-circle network-information"/></td>
-              <td>${escapeHtml(nodeData["ID"])}</td>
-              <td>${escapeHtml(nodeData["Main Author"])}</td>
-              <td>${escapeHtml(nodeData["Year"])}</td>
-              <td>${escapeHtml(nodeData["Location"])}</td>
-              <td>${escapeHtml(nodeData["Input Body Part"])}</td>
-              <td>${escapeHtml(nodeData["Gesture"])}</td>
-              <td></td> <!-- Empty cell for alignment -->
-            </tr>
-          </tbody>
-        </table>
-      `;
-  
-    // Populate the connections container with information about the connected studies
+      ${studyTableHTML([nodeData], { lastColumn: { header: "", cell: () => "<td></td>" } })}
+    `;
+
+    // The connected studies, most similar first
     const connectionsHTML = `
       <h5 class="mb-3">Study Network</h5>
-      <div class="table-responsive">
-        <table class="table table-striped network-table">
-          ${colGroupHTML}
-          <thead>
-            <tr>
-              <th></th>
-              <th>ID</th>
-              <th>Authors</th>
-              <th>Year</th>
-              <th>Location</th>
-              <th>Body Part</th>
-              <th>Gesture</th>
-              <th>Similarity</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              connectedNodes.length > 0
-                ? connectedNodes
-                    .map((node) => {
-                      const nodeData = getDataEntry(node.id);
-                      return `
-                <tr>
-                  <td><img src="${infoCirclePath}" alt="Info cirle for this row" title="Information about this row" data-id="${
-                        escapeHtml(nodeData["ID"])
-                      }" class="info-circle network-information"/></td>
-                  <td>${escapeHtml(nodeData["ID"])}</td>
-                  <td>${escapeHtml(nodeData["Main Author"])}</td>
-                  <td>${escapeHtml(nodeData["Year"])}</td>
-                  <td>${escapeHtml(nodeData["Location"])}</td>
-                  <td>${escapeHtml(nodeData["Input Body Part"])}</td>
-                  <td>${escapeHtml(nodeData["Gesture"])}</td>
-                  <td><strong>${node.similarity.toFixed(2)}</strong></td>
-                </tr>
-              `;
-                    })
-                    .join("")
-                : `<tr><td colspan="8" class="text-center">No connected studies found.</td></tr>`
-            }
-          </tbody>
-        </table>
-      </div>
+      ${
+        connectedNodes.length > 0
+          ? studyTableHTML(
+              connectedNodes.map((node) => getDataEntry(node.id)),
+              {
+                className: "network-table",
+                lastColumn: {
+                  header: "Similarity",
+                  cell: (entry, index) => `<td><strong>${connectedNodes[index].similarity.toFixed(2)}</strong></td>`,
+                },
+              }
+            )
+          : "<p>No connected studies found.</p>"
+      }
     `;
     // Add information about the total number of connections
     const totalConnectionsHTML = `<p class="text-muted mt-2">Total connections: ${connectedNodes.length}</p>`;
@@ -543,9 +474,7 @@ $(document).ready(function () {
       .on("click", function (event, d) {
         showStudyModal(d);
       })
-      .style("cursor", "pointer")
-      .style("font-size", responsiveFontSize)
-      .style("user-select", "none"); // Change cursor to pointer for better UX
+      .style("font-size", responsiveFontSize);
   
     // Create a group for the links
     const linkGroup = g.append("g").attr("class", "links");
@@ -675,25 +604,6 @@ $(document).ready(function () {
             d.targetID
           }]`
       );
-  
-    // Add zoom for smaller screen widths
-    // Uncomment for functionality to work on mobile devices
-    // const mobileQuery = window.matchMedia("(max-width: 850px)");
-  
-    // if (mobileQuery.matches) {
-    //   const zoom = d3
-    //     .zoom()
-    //     .scaleExtent([0.8, 10])
-    //     .on("zoom", ({ transform }) => {
-    //       // On mobile allow panning/zooming
-    //       const x = margin.left + transform.x;
-    //       const y = margin.top + transform.y;
-    //       const k = transform.k;
-    //       g.attr("transform", `translate(${x}, ${y}) scale(${k})`);
-    //     });
-  
-    //   container.call(zoom).call(zoom.transform, d3.zoomIdentity);
-    // }
   }
   
   // Draws the standard layout for the similarity graph
@@ -765,16 +675,14 @@ $(document).ready(function () {
         .attr("text-anchor", "end")
         .attr("transform", "rotate(-90)")
         .attr("dx", "-2em")
-        .style("font-size", responsiveFontSize)
-        .style("user-select", "none");
+        .style("font-size", responsiveFontSize);
     }
   
     // Add click event to the axis ticks, so that clicking on a node opens the study modal
     d3.selectAll(".tick")
       .on("click", function (event, d) {
         showStudyModal(d);
-      })
-      .style("cursor", "pointer"); // Change cursor to pointer for better UX
+      });
   
     // Create a group for the links
     const linkGroup = g.append("g").attr("class", "links");
@@ -860,25 +768,6 @@ $(document).ready(function () {
             d.targetID
           }]`
       );
-  
-    // Add zoom for smaller screen widths
-    // Uncomment for functionality to work on mobile devices
-    // const mobileQuery = window.matchMedia("(max-width: 850px)");
-  
-    // if (mobileQuery.matches) {
-    //   const zoom = d3
-    //     .zoom()
-    //     .scaleExtent([0.8, 10])
-    //     .on("zoom", ({ transform }) => {
-    //       // On mobile allow panning/zooming
-    //       const x = margin.left + transform.x;
-    //       const y = margin.top + transform.y;
-    //       const k = transform.k;
-    //       g.attr("transform", `translate(${x}, ${y}) scale(${k})`);
-    //     });
-  
-    //   container.call(zoom).call(zoom.transform, d3.zoomIdentity);
-    // }
   }
   drawGraph(similarityThreshold); // Initial draw of the graph
 
@@ -909,14 +798,10 @@ $(document).ready(function () {
     drawGraph(similarityThreshold); // Redraw the graph when an exclusive filter is applied
   });
 
+  // An info icon in the network pop-up closes it and opens the study
   $("#connectionsContainer").on("click", ".info-circle", function () {
-    const id = $(this).data("id");
-
-    if (this.classList.contains("network-information")) {
-      $(`#connectionsModal`).modal("hide"); // Hide the connections modal
-    }
-
-    showStudyModal(id);
+    $("#connectionsModal").modal("hide");
+    showStudyModal($(this).data("id"));
   });
 
   $(".range-slider").each(function () {

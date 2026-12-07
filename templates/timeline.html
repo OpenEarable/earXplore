@@ -71,14 +71,14 @@
     </div>
   </div>
     
-  <div id="timeline-graph-container" data-coauthor="{{ coauthor_matrix }}" data-citation="{{ citation_matrix }}" data-categories="{{ categories }}">
+  <div id="timeline-graph-container" data-coauthor="{{ coauthor_matrix }}" data-citation="{{ citation_matrix }}">
     {# Graph will be added here #}
   </div>
 
   {# Legend for the graph #}
   <div id="legend"></div>
 
-  <div class="modal fade" id="timelineConnectionsModal" tabindex="-1" aria-labelledby="connectionsModalLabel" aria-hidden="true" data-info-circle-path="{{ url_for('static', filename='images/info-circle.svg') }}">
+  <div class="modal fade" id="timelineConnectionsModal" tabindex="-1" aria-labelledby="connectionsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
         <div class="modal-body">

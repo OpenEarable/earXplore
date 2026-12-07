@@ -86,7 +86,6 @@ $(document).ready(function () {
         return !rareSet.has(entryValue);                 // remove if value is rare
       });
       if (valueFilters.length !== beforeOt) {
-        console.log("[earXplore] Removed", beforeOt - valueFilters.length, "stale other-threshold entries from sessionStorage.");
         filters.valueFilters = valueFilters;
         updateFilters(filters);
       }
@@ -104,7 +103,6 @@ $(document).ready(function () {
         return !_tokenSearchCols.has(entryCategory);   // remove if token-search column
       });
       if (valueFilters.length !== beforeTs) {
-        console.log("[earXplore] Removed", beforeTs - valueFilters.length, "stale token-search column entries from sessionStorage.");
         filters.valueFilters = valueFilters;
         updateFilters(filters);
       }
@@ -436,7 +434,6 @@ $(document).ready(function () {
         return data.response || data.error || "An error occurred while processing your query.";
       }
       const botResponse = data.response || "No response from the server.";
-      console.log("LLM response data:", botResponse);
       return botResponse;
     } catch (error) {
       console.error("Error processing LLM response:", error);

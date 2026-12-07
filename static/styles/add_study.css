@@ -82,31 +82,6 @@ h3, h4 {
   border-bottom: 1px solid #dee2e6;
 }
 
-/* For the feedback message */
-.success-message {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: auto;
-  max-width: 80%;
-  margin: 0 auto;
-  padding: 15px 25px;
-  background-color: #d4edda;
-  border: 1px solid #c3e6cb;
-  border-radius: 4px;
-  color: #155724;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-  text-align: center;
-}
-
-.title-underline {
-  padding-bottom: 5px;
-  border-bottom: 2px solid #B89491;
-  margin-bottom: 20px;
-  display: inline-block;
-}
-
 .form-label {
   font-weight: 500;
 }

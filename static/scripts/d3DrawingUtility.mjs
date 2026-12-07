@@ -1,4 +1,4 @@
-import { getDataEntry, cleanDataString, defaultColor, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, getDeviceModelLabels, _otCols, _otRareValues, getOtherGroupedLabels, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket } from './dataUtility.mjs';
+import { getDataEntry, cleanDataString, defaultColor, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, getDeviceModelLabels, _otCols, getOtherGroupedLabels, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket, escapeHtml } from './dataUtility.mjs';
 
 const evenPie = d3.pie()
   .value(d => 1)
@@ -162,7 +162,7 @@ function createLegend(nodes, colorScale, category, legendContainer) {
   }
 
   // Add the legend title as the category name and a note
-  legendContainer.append(`<h4 id="legendTitle">${category.split("_").pop()}</h3>`);
+  legendContainer.append(`<h4 id="legendTitle">${escapeHtml(category.split("_").pop())}</h4>`);
   legendContainer.append(`<p id="legendNote">Note: Studies with multiple values are shown as pie charts</p>`);
 
   let uniqueValues;
@@ -207,8 +207,8 @@ function createLegend(nodes, colorScale, category, legendContainer) {
   uniqueValues.forEach(value => {
     const color = colorScale(value);
     if (color) {
-      const box = $(`<div class='legendBox' style='background-color: ${color}; width: 0.8em; height: 0.8em;'></div>`);
-      const text = $(`<div class='legendText'>${value}</div>`);
+      const box = $(`<div class='legendBox' style='background-color: ${color};'></div>`);
+      const text = $(`<div class='legendText'>${escapeHtml(value)}</div>`);
       const item = $("<div class='legendItem'></div>");
       item.append(box);
       item.append(text);

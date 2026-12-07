@@ -29,10 +29,7 @@
     <option value="999">Unlimited</option>
   </select>
 </div>
-<div
-  id="chartsContainer"
-  data-url-path-question-circle="{{ url_for('static', filename='images/question-circle-fill.svg')}}"
->
+<div id="chartsContainer">
   <!-- Charts will be dynamically generated here -->
 </div>
 <div id="hiddenChartsMessage">
@@ -59,11 +56,7 @@
           aria-label="Close"
         ></button>
       </div>
-      <div
-        class="modal-body"
-        id="table-modal-body"
-        data-url-path-info-circle="{{ url_for('static', filename='images/info-circle.svg') }}"
-      >
+      <div class="modal-body" id="table-modal-body">
         <div id="rowDetailsContainerBarCharts">
           <!-- Row details will be populated here -->
         </div>

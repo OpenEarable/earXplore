@@ -1,27 +1,25 @@
-$(document).ready(function() {
-  // Handle clicking on the "Report Mistake" card
-  $("#reportMistakeBtn").click(function() {
-    $("#addStudyForm").hide();
-    $("#reportMistakeForm").show();
-    $('html, body').animate({
-      scrollTop: $("#reportMistakeForm").offset().top - 20
-    }, 500);
-  });
+// Shows one of the two forms and scrolls to it; Cancel hides it again
+const reportForm = document.getElementById("reportMistakeForm");
+const addForm = document.getElementById("addStudyForm");
 
-  // Handle clicking on the "Add Study" card
-  $("#addStudyBtn").click(function() {
-    $("#reportMistakeForm").hide();
-    $("#addStudyForm").show();
-    $('html, body').animate({
-      scrollTop: $("#addStudyForm").offset().top - 20
-    }, 500);
-  });
+// Scrolls smoothly to just above the element, or to the top of the page
+function scrollToElement(element) {
+  const top = element ? element.getBoundingClientRect().top + window.scrollY - 20 : 0;
+  window.scrollTo({ top, behavior: "smooth" });
+}
 
-  // Handle cancel buttons
-  $(".cancel-btn").click(function() {
-    $(this).closest(".form-section").hide();
-    $('html, body').animate({
-      scrollTop: 0
-    }, 500);
+function showForm(form, other) {
+  other.style.display = "none";
+  form.style.display = "block";
+  scrollToElement(form);
+}
+
+document.getElementById("reportMistakeBtn").addEventListener("click", () => showForm(reportForm, addForm));
+document.getElementById("addStudyBtn").addEventListener("click", () => showForm(addForm, reportForm));
+
+document.querySelectorAll(".cancel-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    button.closest(".form-section").style.display = "none";
+    scrollToElement(null);
   });
 });

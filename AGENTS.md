@@ -21,7 +21,7 @@ There is no build step, no database server and no test suite. The data lives in 
 | `datasets/explanations.csv` | Tooltip text, one row per `data.csv` column. |
 | `datasets/{abstract_similarity,database_similarity,interconnections}/` | Derived matrices (see below). `interconnections/extracted_citations/paper_<ID>_citations.bib` are the GROBID-extracted reference lists. |
 | `templates/base.html` | Layout, sidebar, modals, chatbot; passes all server data to the browser as `data-*` attributes on `<body>`. |
-| `static/scripts/dataUtility.mjs` | Shared frontend hub: reads the `data-*` attributes, `filterData`, `showStudyModal`, colour scales, downloads. |
+| `static/scripts/dataUtility.mjs` | Shared frontend hub: reads the `data-*` attributes, `filterData`, `showStudyModal`, `studyTableHTML` (the study tables in the pop-ups), colour scales, downloads. |
 | `static/scripts/base.mjs` | Sidebar wiring, filter persistence, chatbot UI. |
 | `static/scripts/{tableView,barChart,similarity,timeline}.mjs` | One module per view; `d3DrawingUtility.mjs` holds shared D3 drawing code. |
 | `static/scripts/{filter,tokenSearch,studyLogger}.mjs`, `add_study.js` | Column toggles, search-box filters, opt-in usage logger for the user study (its button is commented out in `base.html`; uncomment to re-enable), contribution form. |
@@ -92,5 +92,4 @@ Do not hand-edit these files. The GitHub Action regenerates and commits them aft
 ## Known pitfalls
 
 - When a filter value or filterable column is new (for example a new sensor, or the Venue column), visitors who already have filter state in their session see it unchecked, which can empty their results until they open a new tab. Keep this in mind when you add values or columns.
-- `dataUtility.mjs` logs device-model debug output to the browser console. Leave it unless asked to remove it.
 - `MAIL_USERNAME`/`MAIL_PASSWORD` are not wired into `app.py` (see the README if SMTP authentication is needed).

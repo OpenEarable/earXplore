@@ -15,6 +15,8 @@ const data = $("body").data("data");
 const parenthicalCategories = $("body").data("parenthical-categories");
 
 const filterCategories = $("body").data("filter-categories");
+// The info icon that opens a study, used in the tables
+const infoCirclePath = $("body").data("info-circle-path");
 
 const performanceMetricsMapping = $("body").data("performance-metrics-mapping") || {};
 const PERFORMANCE_SLIDER_KEY = "Accuracy/F1-Score of Interaction Detection";
@@ -131,17 +133,6 @@ const _unboundedMaxThresholds = (() => {
   });
   return map;
 })();
-
-// ── Debug: log device-model filter config to the browser console ──────────────
-console.groupCollapsed("[earXplore] Device model filter config");
-console.log("_dmCol      :", JSON.stringify(_dmCol), " (length:", _dmCol.length, ")");
-console.log("_dmOptions  :", _dmOptions);
-console.log("_dmKeywords :", _dmKeywords);
-if (!_dmCol) {
-  console.warn("  → _dmCol is empty – device model column NOT configured or attribute missing.");
-}
-console.groupEnd();
-// ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * The abstracts for the studies passed from the backend.
@@ -335,11 +326,6 @@ function cleanDataString(category, dataString) {
  * @returns {Object[]} Filtered array of data entries matching the filter criteria.
  */
 function filterData(filters) {
-  // One-shot debug flag: warn once if the device model branch is never reached.
-  if (typeof filterData._dmBranchLogged === "undefined") {
-    filterData._dmBranchLogged = false;
-  }
-
   // Each data entry has to match at least one value for each category to be included in the filtered data
   const activeData = data.filter(dataItem => {
     // Each regular category has to be checked
@@ -406,17 +392,6 @@ function filterData(filters) {
       if (_dmCol && category === _dmCol) {
         const dmFilterValues = filterValues.filter(v => _dmOptions.includes(v));
 
-        if (!filterData._dmBranchLogged) {
-          filterData._dmBranchLogged = true;
-          const stale = filterValues.filter(v => !_dmOptions.includes(v));
-          console.groupCollapsed("[earXplore] Device model branch ENTERED");
-          console.log("  active keyword options:", dmFilterValues);
-          if (stale.length > 0) {
-            console.warn("  STALE session storage entries (ignored):", stale.length, stale);
-            console.warn("  → Clear sessionStorage in DevTools (Application tab) to remove them permanently.");
-          }
-          console.groupEnd();
-        }
 
         if (dmFilterValues.length === 0) return false;
         const parts = dataItem[category].toString().split(",").map(s => s.trim());
@@ -461,12 +436,6 @@ function filterData(filters) {
 
     return true;
   });
-
-  // Warn once if device model column is configured but the branch was never entered.
-  if (_dmCol && !filterData._dmBranchLogged) {
-    console.warn("[earXplore] Device model branch was NEVER entered even though _dmCol =", JSON.stringify(_dmCol),
-      "— filterCategories contains it:", filterCategories.includes(_dmCol));
-  }
 
   return activeData;
 }
@@ -919,9 +888,8 @@ function downloadBibtex(rows) {
  *
  * Appending a node that is already in the document *moves* it, so the rows are
  * never rebuilt: anything living on a cell survives a sort untouched — the
- * info-circle images, their data-id, the network-information class that closes
- * the connections modal, and the delegated click handlers bound further up on
- * the container.
+ * info-circle images, their data-id, and the delegated click handlers bound
+ * further up on the container.
  *
  * Headers with no text (the info-icon and alignment columns) are skipped, and a
  * table with fewer than two body rows is left alone — that covers the
@@ -993,4 +961,38 @@ function makeTableSortable($table) {
   });
 }
 
-export  {data, initDownloadButtons, makeTableSortable, defaultColor, getDeviceModelLabels, getOtherGroupedLabels, updateFilters, getFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};
+// The columns of the study tables in the pop-ups, after the info icon
+const STUDY_TABLE_COLUMNS = ["ID", "Main Author", "Year", "Location", "Input Body Part", "Gesture"];
+
+/**
+ * HTML of a table of studies as the pop-ups of the Graphical, Similarity and
+ * Timeline Views show it: an info icon that opens the study (each view handles
+ * its click), then the STUDY_TABLE_COLUMNS of each entry.
+ *
+ * @param {Array<Object>} entries Data rows, in the order to show them.
+ * @param {Object} [options]
+ * @param {Object} [options.lastColumn] An extra last column, {header, cell(entry, index)},
+ *   where cell returns the whole <td> as raw HTML, so escape data in it. A table with a
+ *   last column gets fixed column widths (base.css), so the Selected Study table, given
+ *   an empty last column, lines up with the network table below it.
+ * @param {string} [options.className] Extra classes for the <table>.
+ * @returns {string} The table in a .table-responsive wrapper.
+ */
+function studyTableHTML(entries, { lastColumn = null, className = "" } = {}) {
+  const headers = ["", ...STUDY_TABLE_COLUMNS, ...(lastColumn ? [lastColumn.header] : [])];
+  const rows = entries.map((entry, index) => {
+    const id = escapeHtml(entry["ID"]);
+    const cells = STUDY_TABLE_COLUMNS.map((column) => `<td>${escapeHtml(entry[column])}</td>`).join("");
+    return `<tr><td><img class="info-circle" src="${infoCirclePath}" alt="Details of study ${id}" title="Details of study ${id}" data-id="${id}"></td>${cells}${lastColumn ? lastColumn.cell(entry, index) : ""}</tr>`;
+  });
+  const classes = ["table", "table-striped", "study-table", lastColumn ? "with-last-column" : "", className].filter(Boolean).join(" ");
+  return `
+    <div class="table-responsive">
+      <table class="${classes}">
+        <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.join("")}</tbody>
+      </table>
+    </div>`;
+}
+
+export  {data, initDownloadButtons, makeTableSortable, studyTableHTML, infoCirclePath, defaultColor, getDeviceModelLabels, getOtherGroupedLabels, updateFilters, getFilters, convertToID, filterData, getDataEntry, showStudyModal, sortNodesByCategory, cleanDataString, specialOrders, defaultColors, performanceColumns, getPerformanceBucket, _dmCol, _dmOptions, _dmKeywords, _otCols, _otRareValues, _tokenSearchCols, escapeHtml, GESTURE_COUNT_COL, GESTURE_BUCKET_ORDER, getGestureBucket};

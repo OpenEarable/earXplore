@@ -5,9 +5,9 @@ import {
   showStudyModal,
   data,
   performanceColumns,
-  escapeHtml,
   makeTableSortable,
   getFilters,
+  studyTableHTML,
 } from "./dataUtility.mjs";
 import {
   createLegend,
@@ -25,7 +25,6 @@ $(document).ready(function () {
   const excludedCategories = $(".category-dropdown-container").data(
     "excluded-categories"
   );
-  const infoCirclePath = $("#timelineConnectionsModal").data("info-circle-path");
   // Citing order
   const citingOrder = { Cites: 0, "Cited By": 1, Coauthor: 2 };
   
@@ -104,110 +103,38 @@ $(document).ready(function () {
       return citingOrder[targetIDs[a][0]] - citingOrder[targetIDs[b][0]]; // Sort by connection type priority
     });
   
-    const colgroupHTML = `
-      <colgroup>
-        <col style="width: 3%;">  <!-- Info icon column -->
-        <col style="width: 5%;"> <!-- ID column -->
-        <col style="width: 17%;"> <!-- Authors column -->
-        <col style="width: 8%;">  <!-- Year column -->
-        <col style="width: 15%;"> <!-- Location column -->
-        <col style="width: 12%;"> <!-- Body Part column -->
-        <col style="width: 18%;"> <!-- Gesture column -->
-        <col style="width: 10%;"> <!-- Empty column for alignment -->
-      </colgroup>
-    `;
-  
+    // The selected study, with an empty last column so it lines up with the network table
     const headerHTML = `
-      <h5 class="mb-3 text-start">Selected Study</h5>
-      <div class="table-responsive">
-        <table class="table table-striped">
-          ${colgroupHTML}
-          <thead>
-            <tr>
-              <th class="centered-cell" ></th>
-              <th class="centered-cell" >ID</th>
-              <th class="centered-cell" >Main Author</th>
-              <th class="centered-cell" >Year</th>
-              <th class="centered-cell" >Location</th>
-              <th class="centered-cell" >Input Body Part</th>
-              <th class="centered-cell" >Gesture</th>
-              <th class="centered-cell" ></th> <!-- Empty header for alignment -->
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="selected-study-row">
-              <td class="centered-cell" ><img src="${infoCirclePath}" alt="Info cirle for this row" title="View details" data-id="${escapeHtml(entry["ID"])}" class="info-circle"/></td>
-              <td class="centered-cell" >${escapeHtml(entry["ID"])}</td>
-              <td class="centered-cell" >${escapeHtml(entry["Main Author"])}</td>
-              <td class="centered-cell" >${escapeHtml(entry["Year"])}</td>
-              <td class="centered-cell" >${escapeHtml(entry["Location"])}</td>
-              <td class="centered-cell" >${escapeHtml(entry["Input Body Part"])}</td>
-              <td class="centered-cell" >${escapeHtml(entry["Gesture"])}</td>
-              <td class="centered-cell" ></td> <!-- Empty cell for alignment -->
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <h5 class="mb-3">Selected Study</h5>
+      ${studyTableHTML([entry], { lastColumn: { header: "", cell: () => "<td></td>" } })}
     `;
-  
+
     let connectionsHTML;
-    if (
-      citingLinks.length === 0 &&
-      citedByLinks.length === 0 &&
-      coauthorLinks.length === 0
-    ) {
+    if (orderedIDs.length === 0) {
       connectionsHTML =
-        "<h5 class='text-start'>Study Network</h5><p>No connections found with the current filter settings.</p>";
+        "<h5>Study Network</h5><p>No connections found with the current filter settings.</p>";
     } else {
       connectionsHTML = `
-        <h5 class="mb-3 text-start">Study Network</h5>
-        <div class="table-responsive">
-          <table class="table table-striped network-table">
-          ${colgroupHTML}
-            <thead>
-              <tr>
-                <th class="centered-cell"></th>
-                <th class="centered-cell">ID</th>
-                <th class="centered-cell">Authors</th>
-                <th class="centered-cell">Year</th>
-                <th class="centered-cell">Location</th>
-                <th class="centered-cell">Body Part</th>
-                <th class="centered-cell">Gesture</th>
-                <th class="centered-cell">Connection Type</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${orderedIDs
-                .map((targetID) => {
-                  const entry = getDataEntry(targetID);
-                  return `
-                  <tr>
-                    <td class="centered-cell"><img src="${infoCirclePath}" alt="Info cirle for this row" title="View details" data-id="${escapeHtml(
-                    entry["ID"]
-                  )}" class="info-circle"/></td>
-                    <td class="centered-cell">${escapeHtml(entry["ID"])}</td>
-                    <td class="centered-cell">${escapeHtml(entry["Main Author"])}</td>
-                    <td class="centered-cell">${escapeHtml(entry["Year"])}</td>
-                    <td class="centered-cell">${escapeHtml(entry["Location"])}</td>
-                    <td class="centered-cell">${escapeHtml(entry["Input Body Part"])}</td>
-                    <td class="centered-cell">${escapeHtml(entry["Gesture"])}</td>
-                    <td class="centered-cell" data-sort-value="${targetIDs[targetID].length}">${targetIDs[
-                      targetID
-                    ]
-                      .map(formatConnectionType)
-                      .join(", ")}</td>
-                  </tr>`;
-                })
-                .join("\n")}
-            </tbody>
-          </table>
-        </div>
-        <p class="text-start"> Total connections: ${
+        <h5 class="mb-3">Study Network</h5>
+        ${studyTableHTML(
+          orderedIDs.map((targetID) => getDataEntry(targetID)),
+          {
+            className: "network-table",
+            lastColumn: {
+              header: "Connection Type",
+              cell: (entry, index) => {
+                const types = targetIDs[orderedIDs[index]];
+                return `<td data-sort-value="${types.length}">${types.map(formatConnectionType).join(", ")}</td>`;
+              },
+            },
+          }
+        )}
+        <p>Total connections: ${
           citingLinks.length + citedByLinks.length + coauthorLinks.length
-        } </p>
+        }</p>
       `;
     }
-  
+
     // Append the generated HTML to the modal and show it
     $("#timelineConnectionsContainer").html(headerHTML);
     $("#timelineConnectionsContainer").append(connectionsHTML);
@@ -465,7 +392,6 @@ $(document).ready(function () {
                 .attr("text-anchor", "middle")
                 .attr("dy", isAbove ? -textOffset : textOffset + tickSize)
                 .style("font-size", responsiveFontSize)
-                .style("user-select", "none")
                 .text(d);
             });
         }
@@ -616,25 +542,6 @@ $(document).ready(function () {
       colorCategory,
       $("#legend")
     );
-  
-    // Add zooming functionality at lower screen sizes
-    // Uncomment for enabling zoom on mobile devices
-    // const mobileQuery = window.matchMedia("(max-width: 850px)");
-  
-    // if (mobileQuery.matches) {
-    //   const zoom = d3
-    //     .zoom()
-    //     .scaleExtent([0.8, 10])
-    //     .on("zoom", ({ transform }) => {
-    //       // On mobile allow panning/zooming
-    //       const x = margin.left + transform.x;
-    //       const y = margin.top + transform.y;
-    //       const k = transform.k;
-    //       g.attr("transform", `translate(${x}, ${y}) scale(${k})`);
-    //     });
-  
-    //   svg.call(zoom).call(zoom.transform, d3.zoomIdentity);
-    // }
   }
   drawTimelineGraph();
 

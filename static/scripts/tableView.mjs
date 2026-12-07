@@ -1,4 +1,4 @@
-import { data, showStudyModal, filterData, escapeHtml, initDownloadButtons, getFilters } from "./dataUtility.mjs";
+import { data, showStudyModal, filterData, escapeHtml, initDownloadButtons, getFilters, infoCirclePath } from "./dataUtility.mjs";
 
 $(document).ready(function () {
   const table = $("#table");
@@ -10,7 +10,6 @@ $(document).ready(function () {
     categories.push($(this).attr("id"));
   });
   categories.push("Study Link", "Authors");
-  const infoCirclePath = table.data("info-circle-path");
   
   // The column the table is sorted by. categoryOrder below holds the direction
   // per column, but without remembering which column is active, every re-render
@@ -116,7 +115,7 @@ $(document).ready(function () {
                   const link = entry["Study Link"];
   
                   if (category === "INFO") {
-                    return `<td class="centered-cell"><img class="info-circle" src="${infoCirclePath}" alt="Information about this row" title="Information about the study with ID: ${escapeHtml(id)}" data-id="${escapeHtml(id)}"></td>`;
+                    return `<td class="centered-cell"><img class="info-circle" src="${infoCirclePath}" alt="Details of study ${escapeHtml(id)}" title="Details of study ${escapeHtml(id)}" data-id="${escapeHtml(id)}"></td>`;
                   } else if (category === "Study Link") {
                     return `<td class="left-cell"><a href="${escapeHtml(link)}" target="_blank"><button class="btn-link">Link!</button></a></td>`;
                   } else {

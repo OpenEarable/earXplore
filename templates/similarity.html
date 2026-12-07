@@ -51,7 +51,7 @@
         <span id="thresholdValue"></span>
         <img
           src="{{ url_for('static', filename='images/question-circle-fill.svg') }}"
-          alt="Question Mark Icon within a circle"
+          alt="Explanation"
           id="thresholdInfoIcon"
         />
       </div>
@@ -78,7 +78,6 @@
   <div
     id="graphContainer"
     data-similarity="{{ similarity_data }}"
-    data-info-circle-path="{{ url_for('static', filename='images/info-circle.svg')}}"
   ></div>
 
   {# Legend for the graph #}

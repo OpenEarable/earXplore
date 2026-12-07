@@ -19,6 +19,7 @@ import {
   initDownloadButtons,
   makeTableSortable,
   getFilters,
+  studyTableHTML,
 } from "./dataUtility.mjs";
 
 
@@ -35,9 +36,7 @@ $(document).ready(function () {
   const categories = $("body").data("filter-categories");
   // performanceColumns is the imported Set from dataUtility.mjs; spread it to build allCategories
   const allCategories = [...categories, ...performanceColumns];
-  const questionCirclePath = $("#toggle-menu-container").data(
-    "question-circle-path"
-  );
+  const questionCirclePath = $("body").data("question-circle-path");
   const explanations = $("body").data("explanations");
   
   /*
@@ -57,77 +56,38 @@ $(document).ready(function () {
     const isPerf = performanceColumns.has(fullCategory);
     const isGesture = fullCategory === GESTURE_COUNT_COL;
   
-    const tableHTML = `
-      <table class="table table-striped">
-        <thead>
-          <tr>
-            <th></th>
-            <th>ID</th>
-            <th>Main Author</th>
-            <th>Year</th>
-            <th>Location</th>
-            <th>Input Body Part</th>
-            <th>Gesture</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${activeData
-            .filter((entry) => {
-              if (isPerf) {
-                const num = parseFloat(entry[fullCategory]);
-                const bucket = isNaN(num) ? "N/A" : getPerformanceBucket(num);
-                return bucket === label;
-              }
-              if (isGesture) {
-                const bucket = getGestureBucket(entry[fullCategory]);
-                return bucket === label;
-              }
-              // Device model column: use keyword/substring matching
-              if (_dmCol && fullCategory === _dmCol) {
-                const parts = entry[fullCategory].toString().split(",").map(s => s.trim());
-                if (label === "N/A") return parts.some(p => p === "" || p === "N/A");
-                if (label === "Other") return parts.some(p => {
-                  if (p === "" || p === "N/A") return false;
-                  return !_dmKeywords.some(kw => p.toLowerCase().includes(kw.toLowerCase()));
-                });
-                return parts.some(p => p.toLowerCase().includes(label.toLowerCase()));
-              }
-              // Other-threshold columns: "Other" bar matches entries with any rare value
-              if (_otCols.has(fullCategory)) {
-                const rareSet = _otRareValues[fullCategory];
-                const parts = entry[fullCategory].toString().split(",").map(s => s.trim());
-                if (label === "Other") {
-                  return parts.some(p => p !== "" && rareSet && rareSet.has(p));
-                }
-                return parts.some(p => p === label);
-              }
-              return entry[fullCategory].toString().includes(label);
-            })
-            .map(
-              (elem) =>
-                `
-            <tr>
-              <td>
-                <img class="info-circle" src="${$("#table-modal-body").data(
-                  "url-path-info-circle"
-                )}" alt="Info cirle for this row" title="Information about this row" data-id="${
-                  escapeHtml(elem["ID"])
-                }"/>
-              </td>
-              <td>${escapeHtml(elem["ID"])}</td>
-              <td>${escapeHtml(elem["Main Author"])}</td>
-              <td>${escapeHtml(elem["Year"])}</td>
-              <td>${escapeHtml(elem["Location"])}</td>
-              <td>${escapeHtml(elem["Input Body Part"])}</td>
-              <td>${escapeHtml(elem["Gesture"])}</td> 
-            </tr>
-            `
-            )
-            .join("")}
-        </tbody>
-      </table>
-      `;
-    return tableHTML;
+    const matches = activeData.filter((entry) => {
+      if (isPerf) {
+        const num = parseFloat(entry[fullCategory]);
+        const bucket = isNaN(num) ? "N/A" : getPerformanceBucket(num);
+        return bucket === label;
+      }
+      if (isGesture) {
+        const bucket = getGestureBucket(entry[fullCategory]);
+        return bucket === label;
+      }
+      // Device model column: use keyword/substring matching
+      if (_dmCol && fullCategory === _dmCol) {
+        const parts = entry[fullCategory].toString().split(",").map(s => s.trim());
+        if (label === "N/A") return parts.some(p => p === "" || p === "N/A");
+        if (label === "Other") return parts.some(p => {
+          if (p === "" || p === "N/A") return false;
+          return !_dmKeywords.some(kw => p.toLowerCase().includes(kw.toLowerCase()));
+        });
+        return parts.some(p => p.toLowerCase().includes(label.toLowerCase()));
+      }
+      // Other-threshold columns: "Other" bar matches entries with any rare value
+      if (_otCols.has(fullCategory)) {
+        const rareSet = _otRareValues[fullCategory];
+        const parts = entry[fullCategory].toString().split(",").map(s => s.trim());
+        if (label === "Other") {
+          return parts.some(p => p !== "" && rareSet && rareSet.has(p));
+        }
+        return parts.some(p => p === label);
+      }
+      return entry[fullCategory].toString().includes(label);
+    });
+    return studyTableHTML(matches);
   }
   
   /*
@@ -208,8 +168,8 @@ $(document).ready(function () {
     const chartTitleElement = document.createElement("div");
     chartTitleElement.className = "chart-title";
     chartTitleElement.innerHTML = `
-      <h5>${chartTitle}</h5>
-      <img src="${questionCirclePath}" class="question-circle" data-bs-toggle="tooltip" title="${explanations[category]}" alt="Information about the category of this chart">
+      <h5>${escapeHtml(chartTitle)}</h5>
+      <img src="${questionCirclePath}" class="question-circle" data-bs-toggle="tooltip" title="${escapeHtml(explanations[category])}" alt="Explanation">
     `;
     new bootstrap.Tooltip(chartTitleElement.querySelector('img'));
   
