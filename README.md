@@ -78,7 +78,7 @@ Eleven key questions, identified in discussions among the authors, guided the de
 
 | | Key question | Answered by |
 |---|---|---|
-| Q1 | What interactions with earables have been performed? | *General Information* filters: Main Author, Year, Location, Input Body Part, Gesture |
+| Q1 | What interactions with earables have been performed? | *General Information* filters: Location, Input Body Part, Gesture; Main Author and Year are in the *Metadata* panel |
 | Q2 | What are the defining characteristics of the interaction technique? | *Interaction* filters: Number of Selected Gestures, Resolution, Hands-Free, Eyes-Free, Possible on One Ear, Adaptation to the User, Accuracy and F1-Score (user-dependent and user-independent) |
 | Q3 | What interactions can be performed with a particular earable, given its sensors? | *Sensing* filters: Sensors, No Additional Sensing |
 | Q4 | How were studies on interaction with earables conducted? | *Study* filters: Elicitation Study, Usability, Cognitive Load and Social Acceptability Evaluations, Evaluation of Settings and of User-, Environment- and Device-Related Conditions |
