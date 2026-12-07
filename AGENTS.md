@@ -92,4 +92,3 @@ Do not hand-edit these files. The GitHub Action regenerates and commits them aft
 ## Known pitfalls
 
 - When a filter value or filterable column is new (for example a new sensor, or the Venue column), visitors who already have filter state in their session see it unchecked, which can empty their results until they open a new tab. Keep this in mind when you add values or columns.
-- `MAIL_USERNAME`/`MAIL_PASSWORD` are not wired into `app.py` (see the README if SMTP authentication is needed).

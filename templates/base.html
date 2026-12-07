@@ -324,7 +324,7 @@
           {# Sliders, checkbox filters and search boxes in the panel's order (see
           generate_sidebar_panels) #} {% for widget in panel.widgets %} {% if
           widget.kind == 'slider' %} {% set slider = widget %}
-          <div class="filter-group" data-col="{{ slider.value }}">
+          <div class="filter-group mt-2" data-col="{{ slider.value }}">
             <strong>{{ slider.value.split('_')[-1] }}</strong>
             {% if slider.explanation is not none %}
             <span class="ms-1">

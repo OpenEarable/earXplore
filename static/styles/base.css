@@ -169,11 +169,15 @@ h3 {
 }
 
 .slider-container {
-  padding: 0.5rem;
+  /* The bar height, --resp-height in nouislider.css (set on the slider itself) */
+  --bar: clamp(0.75rem, 0.3713rem + 0.5492vw, 1.25rem);
+  /* The value tooltips hang below the handles (nouislider.css: handle 6px above
+     the bar, tooltip 1.5 bars below the handle, one line plus 5px padding each
+     side), so the bottom padding ends the container just below them. Like the
+     other filters, a slider is then spaced by 0.5rem above and below */
+  padding: 0.5rem 0.5rem calc(0.5 * var(--bar) + 1.5 * var(--font-md) + 5px);
   margin-top: 0.25rem;
-  /* the value tooltips hang below the handles (nouislider.css), so leave room
-     for them before the next filter */
-  margin-bottom: 2.25rem;
+  margin-bottom: 0.5rem;
 }
 
 .hidden-filters {

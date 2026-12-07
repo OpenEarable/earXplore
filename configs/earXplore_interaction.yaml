@@ -1,4 +1,7 @@
+# One row per study with the hand-annotated criteria; columns named <Panel>_PANEL_<Criterion>
+# go to that sidebar panel, the others to General Information (or Metadata, see below)
 database-path: datasets/data.csv
+# The tooltip text of every column (headers Column and Explanation)
 explanations-path: datasets/explanations.csv
 # The only source of Title, Authors, Abstract, Keywords, Venue, Pages and Study Link,
 # joined to the database CSV by ID when it is loaded
@@ -10,6 +13,8 @@ venues-path: configs/venues.yaml
 # Note: performance-metrics-columns are excluded automatically — no need to repeat them here.
 excluded-sidebar-categories: ["ID", "Abstract", "Study Link", "Title", "Authors"]
 
+# The device model gets a keyword filter: a study matches an option when one of its devices
+# contains the option (case-insensitive); "Other" matches devices containing none of them
 device-model-column: "Device_PANEL_Device Model"
 device-model-options: ["OpenEarable", "eSense", "AirPods", "Samsung", "Sony", "Bose", "Other", "N/A"]
 
@@ -18,6 +23,7 @@ metadata-sidebar-categories: ["Year", "Title", "Main Author", "Authors", "Abstra
 # Metadata columns that may colour and sort the nodes in the Similarity and Timeline Views
 # (the others have too many distinct values)
 colourable-metadata-categories: ["Venue"]
+# Numeric columns filtered with a range slider
 slider-categories: ["Year", "Interaction_PANEL_Number of Selected Gestures", "Pages"]
 # Sliders that end at a cap: their top position reads e.g. "25+" and includes every larger value
 slider-caps: {"Interaction_PANEL_Number of Selected Gestures": 25, "Pages": 25}
@@ -30,12 +36,17 @@ performance-metrics-columns:
   - "Interaction_PANEL_F1-Score of Interaction Detection (User-Dependent)"
   - "Interaction_PANEL_F1-Score of Interaction Detection (User-Independent)"
 
+# Columns with Select All / Deselect All buttons
 select-deselect-all-categories: ["Location", "Input Body Part", "Sensing_PANEL_Sensors", "Venue",
   "Study_PANEL_Evaluation of Settings", "Study_PANEL_Evaluation of User-Related Conditions",
   "Study_PANEL_Evaluation of Device-Related Conditions",
   "Study_PANEL_Evaluation of Environment-Related Conditions"]
+# Columns with a button for exclusive matching: a study then only passes if all its values are selected
 exclusive-filtering-categories: ["Sensing_PANEL_Sensors"]
+# Panels with Select All / Deselect All buttons for all their filters
 select-deselect-all-panels: ["Interaction", "Applications", "Motivations", "Device"]
+# Panels shown collapsed at first
+initially-hidden-panels: []
 
 # Columns whose values use "base value (details)" format — only the base part is used for filtering.
 # Performance columns are added here automatically; only list additional columns below.
@@ -45,11 +56,15 @@ parenthical-columns:
   - "Study_PANEL_Cognitive Load Evaluations"
   - "Study_PANEL_Social Acceptability of Interactions Evaluations"
 
+# Columns of the table and charts of the Tabular and Graphical Views on the first visit
 start-category-filters: ["Main Author", "Year", "Location", "Input Body Part", "Gesture"]
+# Columns whose rare values (in at most two studies) are grouped as "Other" in the filters and charts
 other-threshold-columns: ["Keywords", "Sensing_PANEL_Sensors", "Study_PANEL_Evaluation of Settings",
   "Study_PANEL_Evaluation of User-Related Conditions",
   "Study_PANEL_Evaluation of Device-Related Conditions",
   "Study_PANEL_Evaluation of Environment-Related Conditions", "Gesture"]
+# Columns filtered through a search box instead of checkboxes; selecting nothing means no constraint.
+# Title and Abstract match any typed keyword, the others suggest the existing values
 token-search-columns: ["Main Author", "Gesture", "Keywords", "Authors", "Title", "Abstract"]
 
 # The "Start Recording Usage" button of the user-study logger (studyLogger.mjs).
