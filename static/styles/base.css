@@ -171,7 +171,9 @@ h3 {
 .slider-container {
   padding: 0.5rem;
   margin-top: 0.25rem;
-  margin-bottom: 1.5rem;
+  /* the value tooltips hang below the handles (nouislider.css), so leave room
+     for them before the next filter */
+  margin-bottom: 2.25rem;
 }
 
 .hidden-filters {

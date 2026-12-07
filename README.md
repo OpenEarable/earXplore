@@ -254,6 +254,7 @@ Most of the platform's behaviour is configured in `configs/earXplore_interaction
 | `excluded-sidebar-categories` | Columns that get no filter in the sidebar. |
 | `metadata-sidebar-categories` | Columns of the *Metadata* panel, in the order the panel shows them. |
 | `slider-categories` | Numeric columns rendered as range sliders. |
+| `slider-caps` | Sliders that end at a cap (`column: cap`); the top position reads e.g. *25+* and includes all larger values. |
 | `select-deselect-all-categories` | Columns with select/deselect-all buttons. |
 | `exclusive-filtering-categories` | Columns that support exclusive matching (all values of a study must be selected). |
 | `select-deselect-all-panels` | Panels with panel-level select/deselect-all buttons. |

@@ -57,10 +57,10 @@ $(document).ready(function () {
   let citationMode = window.sessionStorage.getItem("citationMode") || "both";
   $(`#timeline-mode-${citationMode}`).prop("checked", true);
 
-  // Set the centrality option — off by default, so the graph looks unchanged
-  // until a user asks for node sizes to carry meaning
+  // Set the centrality option — on by default, so node sizes show at a glance
+  // how connected each study is
   let showCentrality =
-    window.sessionStorage.getItem("showCentrality") || "false";
+    window.sessionStorage.getItem("showCentrality") || "true";
   $("#timeline-toggle-centrality").prop("checked", showCentrality === "true");
   
   function showNetworkModal(id) {

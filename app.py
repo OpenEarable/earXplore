@@ -27,6 +27,9 @@ METADATA_SIDEBAR_CATEGORIES = []
 # Categories that are displayed as sliders in the sidebar, should be numerical !
 SLIDER_CATEGORIES = []
 
+# Sliders that end at a cap: { column: cap }; the top position includes every larger value
+SLIDER_CAPS = {}
+
 # Categories that should have a "select/deselect all" button in the sidebar
 SELECT_DESELECT_ALL_CATEGORIES = []
 
@@ -189,10 +192,11 @@ def load_data(config_path):
         return f"Error parsing configuration file {config_path}: {e}"
     
     explanations_path = config.get("explanations-path", "explanations.csv")
-    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS
+    global EXCLUDED_SIDEBAR_CATEGORIES, METADATA_SIDEBAR_CATEGORIES, SLIDER_CATEGORIES, SLIDER_CAPS, SELECT_DESELECT_ALL_CATEGORIES, EXCLUSIVE_FILTERING_CATEGORIES, PARENTHICAL_COLUMNS, SELECT_DESELECT_ALL_PANELS, INITIALLY_HIDDEN_PANELS, START_CATEGORY_FILTERS, SPECIAL_FORMAT_EXPLANATIONS, PERFORMANCE_METRICS_COLUMNS, DEVICE_MODEL_COLUMN, DEVICE_MODEL_OPTIONS, OTHER_THRESHOLD_COLUMNS, OTHER_THRESHOLD_RARE_VALUES, TOKEN_SEARCH_COLUMNS, TOKEN_SEARCH_OPTIONS
     EXCLUDED_SIDEBAR_CATEGORIES = config.get("excluded-sidebar-categories", [])
     METADATA_SIDEBAR_CATEGORIES = config.get("metadata-sidebar-categories", [])
     SLIDER_CATEGORIES = config.get("slider-categories", [])
+    SLIDER_CAPS = config.get("slider-caps", {})
     SELECT_DESELECT_ALL_CATEGORIES = config.get("select-deselect-all-categories", [])
     EXCLUSIVE_FILTERING_CATEGORIES = config.get("exclusive-filtering-categories", [])
     PARENTHICAL_COLUMNS = config.get("parenthical-columns", [])
@@ -352,11 +356,12 @@ def generate_sidebar_panels(data, explanations):
             min_value = min(numeric)
             max_value = max(numeric)
 
-            unbounded_max = False
-            # Fixed / capped overrides for specific sliders
-            if col == "Interaction_PANEL_Number of Selected Gestures":
-                max_value = 25
-                unbounded_max = True  # values > 25 are all captured when slider is at max
+            # Capped sliders end at the cap, whose position ("25+") also captures
+            # all larger values (dataUtility.mjs reads data-unbounded-max)
+            cap = SLIDER_CAPS.get(col)
+            unbounded_max = cap is not None and max_value > cap
+            if unbounded_max:
+                max_value = cap
 
             # create a new slider
             new_slider = Slider(value=col, min_value=min_value, max_value=max_value, unbounded_max=unbounded_max)

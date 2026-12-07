@@ -16,6 +16,8 @@ device-model-options: ["OpenEarable", "eSense", "AirPods", "Samsung", "Sony", "B
 # Columns of the Metadata panel, in the order the panel shows them
 metadata-sidebar-categories: ["Year", "Title", "Main Author", "Authors", "Abstract", "Keywords", "Venue", "Pages"]
 slider-categories: ["Year", "Interaction_PANEL_Number of Selected Gestures", "Pages"]
+# Sliders that end at a cap: their top position reads e.g. "25+" and includes every larger value
+slider-caps: {"Interaction_PANEL_Number of Selected Gestures": 25, "Pages": 25}
 
 # Listing a column here automatically excludes it from the normal sidebar and marks it as parenthical.
 performance-metrics-columns:
